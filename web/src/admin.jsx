@@ -1,0 +1,441 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowUpRight, Check, CirclePlus, ExternalLink, LayoutGrid, Plus, Printer, QrCode,
+  ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, UsersRound,
+} from 'lucide-react';
+import { api, registrationHref, registrationUrl, requestId, segment, shopPath } from './api.js';
+import { Button, Chip, CopyField, Dialog, Field, Loading, Notice, QrImage, Toggle } from './ui.jsx';
+import { Barber } from './barber.jsx';
+
+function DashboardHeading({ shop, admin }) {
+  return (
+    <div className="workspace-heading">
+      <span className="eyebrow">{admin ? 'Plattformverwaltung' : 'Mein Barbershop'}</span>
+      <h1>{shop ? shop.name : 'Barbershops'}</h1>
+      {shop && <div className="shop-chips"><Chip tone={shop.tier === 'premium' ? 'blue' : 'neutral'}>{shop.tier === 'premium' ? 'Premium' : 'Standard'}</Chip><Chip tone={shop.active ? 'green' : 'neutral'}>{shop.active ? 'Aktiv' : 'Pausiert'}</Chip></div>}
+    </div>
+  );
+}
+
+function ShopCreate({ onClose, onCreated }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [slugChanged, setSlugChanged] = useState(false);
+  function updateName(event) {
+    const next = event.target.value;
+    setName(next);
+    if (!slugChanged) {
+      const suggested = next.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFKD').replace(/[^a-z0-9 -]/g, '').trim().replace(/[s-]+/g, '-').slice(0, 60);
+      setSlug(suggested);
+    }
+  }
+  async function submit(event) {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setError('');
+    try {
+      const { shop } = await api('/shops', { method: 'POST', body: { ...fields, active: false } });
+      onCreated(shop);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title="Barbershop anlegen" onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <Notice>{error}</Notice>
+        <Field label="Name des Shops"><input name="name" value={name} onChange={updateName} required maxLength={100} autoFocus /></Field>
+        <Field label="Adresse der Registrierungsseite" hint="Der Teil nach /s/. Kleinbuchstaben, Zahlen und Bindestriche.">
+          <input name="slug" value={slug} onChange={(event) => { setSlug(event.target.value); setSlugChanged(true); }} required minLength={3} maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" spellCheck="false" />
+        </Field>
+        <Field label="Paket"><select name="tier"><option value="standard">Standard</option><option value="premium">Premium</option></select></Field>
+        <p className="fine">Der Shop startet mit einer Vorlage. Du kannst ihn aktivieren, sobald alles eingerichtet ist.</p>
+        <div className="dialog-actions"><Button variant="outline" onClick={onClose}>Abbrechen</Button><Button type="submit" busy={busy}><Plus size={18} />Shop anlegen</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
+function PlatformControl({ active, onChange }) {
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      const { platformActive } = await api('/platform', { method: 'PATCH', body: { active: !active } });
+      onChange(platformActive);
+      setShow(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Button variant="outline" onClick={() => { setError(''); setShow(true); }}><span className={active ? 'status-dot on' : 'status-dot'} />{active ? 'Plattform aktiv' : 'Plattform pausiert'}</Button>
+      {show && <Dialog title={active ? 'Plattform pausieren?' : 'Plattform wieder freigeben?'} onClose={() => setShow(false)}>
+        <p>{active ? 'Registrierung, Punktebuchung und Kartenservice werden für alle Shops pausiert.' : 'Aktive Shops können wieder Kunden registrieren, Besuche buchen und Karten ausstellen.'}</p>
+        <Notice>{error}</Notice>
+        <div className="dialog-actions"><Button variant="outline" onClick={() => setShow(false)}>Abbrechen</Button><Button variant={active ? 'danger' : 'primary'} busy={busy} onClick={save}>{active ? 'Plattform pausieren' : 'Plattform freigeben'}</Button></div>
+      </Dialog>}
+    </>
+  );
+}
+
+function ShopSettings({ shop, onChange }) {
+  const [name, setName] = useState(shop.name);
+  const [tier, setTier] = useState(shop.tier);
+  const [active, setActive] = useState(shop.active);
+  const [selfManage, setSelfManage] = useState(shop.selfManage);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const dirty = name !== shop.name || tier !== shop.tier || active !== shop.active || selfManage !== shop.selfManage;
+  function update(setter) {
+    return (event) => { setter(event.target.type === 'checkbox' ? event.target.checked : event.target.value); setSaved(false); };
+  }
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setSaved(false);
+    setError('');
+    try {
+      const { shop: updated } = await api(shopPath(shop.id), { method: 'PATCH', body: { name, tier, active, selfManage } });
+      setSelfManage(updated.selfManage);
+      setName(updated.name);
+      onChange(updated);
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="panel">
+      <div className="panel-heading"><span className="section-icon"><Settings2 size={21} /></span><div><h2>Shop-Einstellungen</h2><p>Paket, Verfügbarkeit und Rechte des Shopinhabers.</p></div></div>
+      <form onSubmit={save} className="stack">
+        <div className="row-fields">
+          <Field label="Name des Shops"><input value={name} onChange={update(setName)} maxLength={100} required /></Field>
+          <Field label="Paket"><select value={tier} onChange={(event) => {
+            update(setTier)(event);
+            if (event.target.value === 'standard') setSelfManage(false);
+          }}><option value="standard">Standard</option><option value="premium">Premium</option></select></Field>
+        </div>
+        <Toggle label="Shop freigeben" description="Aktive Shops können Kunden registrieren und Besuche buchen." checked={active} onChange={update(setActive)} />
+        <Toggle label="Shopinhaber darf Bonusregeln bearbeiten" description={tier === 'premium' ? 'Du kannst seine Einstellungen weiterhin pflegen.' : 'Verfügbar mit Premium.'} checked={selfManage} onChange={update(setSelfManage)} disabled={tier !== 'premium'} />
+        <Notice>{error}</Notice>
+        {saved && <Notice tone="success">Shop-Einstellungen gespeichert.</Notice>}
+        <div className="panel-actions"><Button type="submit" busy={busy} disabled={!dirty}><Check size={17} />Speichern</Button></div>
+      </form>
+    </section>
+  );
+}
+
+function RegistrationPoster({ shop }) {
+  const href = registrationHref(shop.slug);
+  const url = registrationUrl(shop.slug);
+  return (
+    <section className="panel qr-panel">
+      <div className="panel-heading"><span className="section-icon"><QrCode size={21} /></span><div><h2>Registrierung im Shop</h2><p>Platziere den QR-Code an der Kasse oder im Wartebereich.</p></div></div>
+      <div className="qr-poster">
+        <span>{shop.name}</span>
+        <strong>Deine digitale Treuekarte</strong>
+        <QrImage value={url} label={'QR-Code zur Registrierung bei ' + shop.name} />
+        <p>Mit der Handykamera scannen und Punkte sammeln.</p>
+      </div>
+      <div className="poster-controls">
+        {!shop.active && <Notice tone="info">Die Registrierung öffnet, sobald der Shop aktiv ist.</Notice>}
+        {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && <p className="fine">Dieser lokale QR-Code ist nur auf dem Gerät erreichbar, auf dem Rangvio läuft.</p>}
+        <CopyField value={url} label="Registrierungslink" />
+        <div className="panel-actions">
+          <a href={href} target="_blank" rel="noreferrer" className="button outline">Seite öffnen <ExternalLink size={16} /></a>
+          <Button variant="outline" onClick={() => window.print()}><Printer size={17} />QR-Aufsteller drucken</Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function usePageUnsaved(dirty) {
+  useEffect(() => {
+    if (!dirty) return;
+    const prevent = (event) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', prevent);
+    return () => window.removeEventListener('beforeunload', prevent);
+  }, [dirty]);
+}
+
+function ProgramEditor({ shop, editable, onChange, onDirty }) {
+  const [services, setServices] = useState(shop.services);
+  const [ranks, setRanks] = useState(shop.ranks);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const changed = JSON.stringify([services, ranks]) !== JSON.stringify([shop.services, shop.ranks]);
+  useEffect(() => { onDirty(changed); return () => onDirty(false); }, [changed, onDirty]);
+  function changeService(id, patch) {
+    setSaved(false);
+    setServices((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
+  }
+  function changeRank(id, update) {
+    setSaved(false);
+    setRanks((items) => items.map((item) => item.id === id ? update(item) : item));
+  }
+  function addRank() {
+    setSaved(false);
+    setRanks((items) => [
+      ...items.map((rank, index) => index === items.length - 1 ? { ...rank, pointsRequired: 10 } : rank),
+      { id: requestId(), name: '', pointsRequired: null, expiryDays: null, discounts: {} },
+    ]);
+  }
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setSaved(false);
+    setError('');
+    try {
+      const { shop: updated } = await api(shopPath(shop.id) + '/program', {
+        method: 'PUT',
+        body: {
+          services: services.map((service) => ({ ...service, points: Number(service.points) })),
+          ranks: ranks.map((rank, index) => ({
+            ...rank,
+            pointsRequired: index === ranks.length - 1 ? null : Number(rank.pointsRequired),
+            expiryDays: !rank.expiryDays ? null : Number(rank.expiryDays),
+            discounts: Object.fromEntries(Object.entries(rank.discounts).filter(([, value]) => Number(value) > 0).map(([id, value]) => [id, Number(value)])),
+          })),
+        },
+      });
+      onChange(updated);
+      setServices(updated.services);
+      setRanks(updated.ranks);
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="stack program-form" onSubmit={save}>
+      {!editable && <Notice tone="info">{shop.tier === 'premium' ? 'Dein Bonusprogramm ist hier zur Ansicht geöffnet.' : 'Dieser Shop nutzt ein Standardprogramm. Anpassungen sind mit Premium möglich.'}</Notice>}
+      <fieldset className="program-fields stack" disabled={!editable || busy}>
+        <section className="panel">
+          <div className="panel-heading"><span className="section-icon"><SlidersHorizontal size={21} /></span><div><h2>Dienstleistungen und Punkte</h2><p>Lege fest, wie viele Punkte ein Besuch pro Leistung bringt.</p></div></div>
+          <div className="service-rules">
+            {services.map((service, index) => (
+              <div className="service-rule" key={service.id}>
+                <Field label={'Dienstleistung ' + (index + 1)}><input value={service.name} onChange={(event) => changeService(service.id, { name: event.target.value })} required maxLength={80} /></Field>
+                <Field label="Punkte"><input type="number" min="0" max="100000" step="0.01" value={service.points} onChange={(event) => changeService(service.id, { points: event.target.value })} required /></Field>
+                <label className="service-active"><input type="checkbox" checked={service.active} onChange={(event) => changeService(service.id, { active: event.target.checked })} />Aktiv</label>
+              </div>
+            ))}
+          </div>
+          {editable && <Button variant="outline" disabled={services.length >= 40} onClick={() => { setSaved(false); setServices([...services, { id: requestId(), name: '', points: 1, active: true }]); }}><CirclePlus size={17} />Dienstleistung hinzufügen</Button>}
+        </section>
+        <section className="panel">
+          <div className="panel-heading"><span className="section-icon"><Settings2 size={21} /></span><div><h2>Ränge und Vergünstigungen</h2><p>Beim Aufstieg beginnen die Punkte bei null. Läuft der Rang ab, fällt der Kunde eine Stufe zurück.</p></div></div>
+          <div className="rank-rules">
+            {ranks.map((rank, index) => (
+              <section className="rank-rule" key={rank.id} aria-label={rank.name || 'Neuer Rang'}>
+                <h3><span className="rank-count">{index + 1}</span>{rank.name || 'Neuer Rang'}</h3>
+                <div className="rank-fields">
+                  <Field label="Rangname"><input value={rank.name} onChange={(event) => changeRank(rank.id, (item) => ({ ...item, name: event.target.value }))} minLength={2} maxLength={60} required /></Field>
+                  {index < ranks.length - 1 && <Field label="Punkte zum nächsten Rang"><input type="number" min="0.01" max="100000" step="0.01" value={rank.pointsRequired ?? ''} onChange={(event) => changeRank(rank.id, (item) => ({ ...item, pointsRequired: event.target.value }))} required /></Field>}
+                  {index > 0 && <Field label="Gültigkeit in Tagen" hint="Leer lassen für unbegrenzt."><input type="number" min="1" max="3650" step="1" value={rank.expiryDays ?? ''} onChange={(event) => changeRank(rank.id, (item) => ({ ...item, expiryDays: event.target.value }))} /></Field>}
+                </div>
+                <div className="discounts"><strong>Rabatt je Leistung</strong><div className="discount-grid">
+                  {services.filter((service) => service.active).map((service) => (
+                    <Field label={(service.name || 'Neue Leistung') + ' (%)'} key={service.id}>
+                      <input type="number" min="0" max="100" step="0.01" value={rank.discounts[service.id] ?? ''} placeholder="0" onChange={(event) => changeRank(rank.id, (item) => ({ ...item, discounts: { ...item.discounts, [service.id]: event.target.value } }))} />
+                    </Field>
+                  ))}
+                </div></div>
+              </section>
+            ))}
+          </div>
+          {editable && <Button variant="outline" disabled={ranks.length >= 12} onClick={addRank}><CirclePlus size={17} />Rang hinzufügen</Button>}
+        </section>
+      </fieldset>
+      {editable && <div className="panel save-panel"><Notice>{error}</Notice>{saved && <Notice tone="success">Bonusprogramm gespeichert.</Notice>}
+        <div className="panel-actions"><span className="fine">{changed ? 'Ungespeicherte Änderungen' : 'Änderungen gelten für diesen Shop.'}</span><Button type="submit" busy={busy} disabled={!changed}><Check size={18} />Programm speichern</Button></div>
+      </div>}
+    </form>
+  );
+}
+
+function StaffSettings({ shop, member, onChange, onClose }) {
+  const [active, setActive] = useState(member.active !== false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const activeChanged = active !== (member.active !== false);
+
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    const body = {};
+    if (activeChanged) body.active = active;
+    if (password) body.password = password;
+    try {
+      const { user } = await api(shopPath(shop.id) + '/staff/' + segment(member.id), { method: 'PATCH', body });
+      onChange(user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title="Zugang bearbeiten" onClose={onClose}>
+      <p>{member.email}</p>
+      <form className="stack" onSubmit={save}>
+        <Notice>{error}</Notice>
+        <Toggle label="Zugang aktiv" description="Beim Sperren endet auch die aktuelle Anmeldung." checked={active} onChange={(event) => setActive(event.target.checked)} />
+        <Field label="Neues Passwort" hint="Optional. Mindestens zwölf Zeichen."><input type="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+        <div className="dialog-actions"><Button variant="outline" onClick={onClose}>Abbrechen</Button><Button type="submit" busy={busy} disabled={!activeChanged && !password}>Speichern</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Team({ shop, admin, platformActive }) {
+  const [users, setUsers] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const canManage = admin || (platformActive && shop.active);
+  useEffect(() => {
+    const controller = new AbortController();
+    api(shopPath(shop.id) + '/staff', { signal: controller.signal })
+      .then(({ users }) => setUsers(users))
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
+    return () => controller.abort();
+  }, [shop.id]);
+
+  async function create(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    setBusy(true);
+    setSaved(false);
+    setError('');
+    try {
+      const { user } = await api(shopPath(shop.id) + '/staff', { method: 'POST', body: fields });
+      form.reset();
+      setUsers((items) => [...items, user]);
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="workspace-grid team-grid">
+      <section className="panel">
+        <div className="panel-heading"><span className="section-icon"><UsersRound size={21} /></span><div><h2>Shopzugänge</h2><p>Personen mit Zugriff auf diesen Barbershop.</p></div></div>
+        {!users && !error && <Loading />}
+        {users?.length === 0 && <p className="fine">Hier sind noch keine Zugänge angelegt.</p>}
+        <ul className="team-list">{users?.map((user) => <li key={user.id}>
+          <span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span>
+          <span>{user.email}<small>{user.role === 'owner' ? 'Shopinhaber' : 'Barber'}{user.active === false && ' · Gesperrt'}</small></span>
+          {canManage && (admin || user.role === 'barber') && <Button variant="outline" className="icon-button" onClick={() => { setSaved(false); setEditing(user); }} aria-label={'Zugang bearbeiten: ' + user.email}><Settings2 size={18} /></Button>}
+        </li>)}</ul>
+      </section>
+      <section className="panel">
+        <div className="panel-heading"><span className="section-icon"><Plus size={21} /></span><div><h2>Zugang anlegen</h2><p>Gib die Zugangsdaten persönlich oder über einen sicheren Kanal weiter.</p></div></div>
+        <form onSubmit={create} className="stack">
+          <Notice>{error}</Notice>
+          {saved && <Notice tone="success">Zugang angelegt.</Notice>}
+          <Field label="E-Mail"><input name="email" type="email" autoComplete="off" maxLength={254} required /></Field>
+          {admin ? <Field label="Rolle"><select name="role"><option value="barber">Barber</option><option value="owner">Shopinhaber</option></select></Field> : <input type="hidden" name="role" value="barber" />}
+          <Field label="Passwort" hint="Mindestens zwölf Zeichen."><input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></Field>
+          {!canManage && <Notice tone="info">Zugänge können bearbeitet werden, sobald dein Shop verfügbar ist.</Notice>}
+          <Button type="submit" busy={busy} disabled={!users || !canManage}><Plus size={17} />Zugang anlegen</Button>
+        </form>
+      </section>
+      {editing && <StaffSettings shop={shop} member={editing} onClose={() => setEditing(null)} onChange={(account) => {
+        setUsers((items) => items.map((item) => item.id === account.id ? account : item));
+        setEditing(null);
+      }} />}
+    </div>
+  );
+}
+
+const sections = [
+  ['summary', 'Übersicht', LayoutGrid],
+  ['program', 'Bonusprogramm', SlidersHorizontal],
+  ['team', 'Team', UsersRound],
+];
+
+export function Management({ session, shops, onShopChange, onPlatformChange }) {
+  const admin = session.user.role === 'admin';
+  const [shopId, setShopId] = useState(null);
+  const [tab, setTab] = useState('summary');
+  const [creating, setCreating] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const shop = shops.find((item) => item.id === shopId) ?? shops[0];
+  const editable = shop?.tier === 'premium' && (admin || (shop.selfManage && shop.active && session.platformActive));
+  usePageUnsaved(dirty);
+
+  function leave(action) {
+    if (!dirty || window.confirm('Ungespeicherte Änderungen verwerfen?')) {
+      setDirty(false);
+      action();
+    }
+  }
+  return (
+    <div className="management">
+      <aside className="sidebar">
+        <div className="sidebar-title"><Store size={18} /><strong>{admin ? 'Barbershops' : 'Mein Shop'}</strong>{admin && <Button variant="subtle" className="icon-button" aria-label="Neuen Shop anlegen" onClick={() => leave(() => setCreating(true))}><Plus size={20} /></Button>}</div>
+        <div className="sidebar-shops">
+          {shops.map((item) => <button className="shop-item" type="button" key={item.id} aria-pressed={shop?.id === item.id} onClick={() => { if (shop?.id !== item.id) leave(() => { setShopId(item.id); setTab('summary'); }); }}>
+            <span className="shop-glyph">{item.name.trim().slice(0, 1).toLocaleUpperCase('de-DE')}</span>
+            <span><strong>{item.name}</strong><small>{item.tier === 'premium' ? 'Premium' : 'Standard'}</small></span>
+            <span className={item.active ? 'status-dot on' : 'status-dot'} aria-label={item.active ? 'Aktiv' : 'Pausiert'} />
+          </button>)}
+        </div>
+        {admin && <Button variant="outline" className="full new-shop" onClick={() => leave(() => setCreating(true))}><Plus size={17} />Neuer Shop</Button>}
+      </aside>
+      <main id="main" className="management-main">
+        <div className="management-heading"><DashboardHeading shop={shop} admin={admin} />
+          {admin && <PlatformControl active={session.platformActive} onChange={onPlatformChange} />}
+        </div>
+        {!session.platformActive && <Notice tone="info">Die Plattform ist pausiert. Kunden- und Shopaktionen sind eingeschränkt.</Notice>}
+        {shop ? (
+          <>
+            <nav className="mode-nav management-nav" aria-label="Shopverwaltung">
+              {[...sections, ...(!admin ? [['visits', 'Im Shop', ScanLine]] : [])].map(([id, label, Icon]) => (
+                <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { if (tab !== id) leave(() => setTab(id)); }}><Icon size={17} />{label}</button>
+              ))}
+            </nav>
+            {tab === 'summary' && <div className="workspace-grid">
+              {admin ? <ShopSettings key={shop.id} shop={shop} onChange={onShopChange} /> : <section className="panel owner-about">
+                <div className="panel-heading"><span className="section-icon"><ShieldCheck size={22} /></span><div><h2>Dein Bonusprogramm</h2><p>{editable ? 'Du kannst Regeln und Vorteile für deinen Shop anpassen.' : 'Du kannst die Regeln deines Shops jederzeit einsehen.'}</p></div></div>
+                <Button variant="outline" onClick={() => setTab('program')}>Bonusprogramm öffnen <ArrowUpRight size={17} /></Button>
+              </section>}
+              <RegistrationPoster shop={shop} />
+            </div>}
+            {tab === 'program' && <ProgramEditor key={shop.id} shop={shop} editable={editable} onChange={onShopChange} onDirty={setDirty} />}
+            {tab === 'team' && <Team key={shop.id} shop={shop} admin={admin} platformActive={session.platformActive} />}
+            {tab === 'visits' && <Barber key={shop.id} shop={shop} platformActive={session.platformActive} embedded />}
+          </>
+        ) : <section className="panel empty-state"><span className="section-icon"><Store size={23} /></span><h2>{admin ? 'Dein erster Barbershop' : 'Kein Shop zugewiesen'}</h2><p>{admin ? 'Lege einen Shop an, um seine Treuekarte und Zugänge einzurichten.' : 'Wende dich an die Plattformverwaltung.'}</p>{admin && <Button onClick={() => setCreating(true)}><Plus size={17} />Shop anlegen</Button>}</section>}
+        {creating && <ShopCreate onClose={() => setCreating(false)} onCreated={(created) => { onShopChange(created); setShopId(created.id); setTab('summary'); setCreating(false); }} />}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,102 @@
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { LogOut } from 'lucide-react';
+import { api } from './api.js';
+import { Brand, Button, Chip, Footer, Loading, Notice } from './ui.jsx';
+import { CustomerCard, Landing, Login, Registration } from './public.jsx';
+import { Management } from './admin.jsx';
+import { Barber } from './barber.jsx';
+import './style.css';
+
+const roles = { admin: 'Plattformadmin', owner: 'Shopinhaber', barber: 'Barber' };
+
+function Workspace({ session, setSession }) {
+  const [shops, setShops] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/shops', { signal: controller.signal })
+      .then(({ shops }) => setShops(shops))
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
+    return () => controller.abort();
+  }, [session.user.id]);
+
+  function updateShop(shop) {
+    setShops((current) => current.some((item) => item.id === shop.id)
+      ? current.map((item) => item.id === shop.id ? shop : item)
+      : [...current, shop]);
+  }
+
+  async function logout() {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/session/logout', { method: 'POST', body: {} });
+      setSession({ ...session, user: null });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const barber = session.user.role === 'barber';
+  return (
+    <div className="workspace">
+      <header className="workspace-header">
+        <Brand href="/app" />
+        <div className="session-bar">
+          <Chip tone="blue">{roles[session.user.role]}</Chip>
+          <span className="account-email" title={session.user.email}>{session.user.email}</span>
+          <Button variant="outline" onClick={logout} busy={busy}><LogOut size={16} /><span>Abmelden</span></Button>
+        </div>
+      </header>
+      {error && <div className="workspace-notice"><Notice>{error}</Notice></div>}
+      {shops === null && !error && <main id="main" className="workspace-notice"><Loading /></main>}
+      {shops !== null && (barber
+        ? shops[0] ? <Barber shop={shops[0]} platformActive={session.platformActive} /> :
+          <main id="main" className="workspace-notice"><Notice>Deinem Zugang ist kein Shop zugewiesen.</Notice></main>
+        : <Management session={session} shops={shops} onShopChange={updateShop} onPlatformChange={(platformActive) => setSession((current) => ({ ...current, platformActive }))} />)}
+      <Footer />
+    </div>
+  );
+}
+
+function Application() {
+  const [session, setSession] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/session', { signal: controller.signal }).then(setSession).catch((err) => {
+      if (err.name !== 'AbortError') setError(err.message);
+    });
+    return () => controller.abort();
+  }, []);
+  if (!session) {
+    return <><header className="public-header"><div className="public-header-inner"><Brand /></div></header><main id="main" className="personal-shell"><div className="personal-panel">{error ? <><Notice>{error}</Notice><Button variant="outline" onClick={() => location.reload()}>Erneut versuchen</Button></> : <Loading />}</div></main><Footer /></>;
+  }
+  return session.user ? <Workspace session={session} setSession={setSession} /> : <Login session={session} onSession={setSession} />;
+}
+
+function NotFound() {
+  return <><header className="public-header"><div className="public-header-inner"><Brand /></div></header><main id="main" className="personal-shell"><section className="personal-panel"><h1>Seite nicht gefunden</h1><p>Überprüfe den Link oder kehre zur Startseite zurück.</p><a href="/" className="button primary">Zur Startseite</a></section></main><Footer /></>;
+}
+
+function Route() {
+  try {
+    const [section, key, ...rest] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if (!section) return <Landing />;
+    if (rest.length === 0 && section === 's' && key) return <Registration slug={key} />;
+    if (rest.length === 0 && section === 'c' && key) return <CustomerCard token={key} />;
+    if (section === 'app' && key === undefined) return <Application />;
+  } catch {
+    return <NotFound />;
+  }
+  return <NotFound />;
+}
+
+createRoot(document.getElementById('root')).render(
+  <><a href="#main" className="skip-link">Zum Inhalt</a><Route /></>,
+);

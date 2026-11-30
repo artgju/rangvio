@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "type": "npm", "script": "build", "label": "Rangvio: Build", "group": "build", "problemMatcher": [] },
+    { "type": "npm", "script": "test", "label": "Rangvio: Tests", "group": "test", "problemMatcher": [] }
+  ]
+}

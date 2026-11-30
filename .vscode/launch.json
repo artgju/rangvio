@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Rangvio: lokaler Pilottest",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file-if-exists=.env"],
+      "program": "${workspaceFolder}/server/index.mjs",
+      "args": ["--demo"],
+      "console": "integratedTerminal",
+      "preLaunchTask": "Rangvio: Build"
+    }
+  ]
+}

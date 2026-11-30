@@ -1,0 +1,34 @@
+{
+  "name": "rangvio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "vite build --config vite.config.mjs",
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "demo": "node --env-file-if-exists=.env server/index.mjs --demo",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@zxing/browser": "^0.1.5",
+    "lucide-react": "^0.577.0",
+    "passkit-generator": "^3.5.7",
+    "pg": "^8.16.3",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "node-forge": "^1.4.4",
+    "vite": "^7.3.1"
+  },
+  "overrides": {
+    "passkit-generator": {
+      "joi": "^18.0.2"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.data/
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+*.pkpass
+service-account*.json
+*.log
+test-results/
+playwright-report/
+web/public/assets/apple-wallet-de-v1.svg

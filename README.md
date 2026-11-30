@@ -1,0 +1,50 @@
+# Rangvio
+
+Rangvio ist ein digitales Treueprogramm für Barbershops. Kunden registrieren sich über den Shop-QR-Code. Das Team scannt die Kundenkarte, wählt die erbrachten Leistungen und bucht Punkte. Je nach Rang gelten die im Shop hinterlegten Rabatte.
+
+## Lokal in VS Code starten
+
+Voraussetzung ist Node.js 22.12 oder neuer. Für GitHub und Hosting ist Node.js 24 vorgesehen.
+
+```powershell
+npm ci
+npm run build
+npm run demo
+```
+
+Öffne `http://127.0.0.1:4173`. In VS Code kannst du alternativ nach `npm ci` den Start „Rangvio: lokaler Pilottest“ wählen. Der Start baut die Oberfläche und öffnet den Server im integrierten Terminal.
+
+| Zugang | E-Mail |
+| --- | --- |
+| Plattformadmin | `admin@rangvio.test` |
+| Inhaber von Barbershop A | `inhaber-a@rangvio.test` |
+| Barber von Barbershop A | `barber-a@rangvio.test` |
+| Inhaber von Barbershop B | `inhaber-b@rangvio.test` |
+| Barber von Barbershop B | `barber-b@rangvio.test` |
+
+Das Passwort für die lokalen Testkonten lautet `Rangvio-Lokal!2026`. Diese Konten existieren nur in der ausdrücklich gestarteten Beispieldatenbank. Verwende zum lokalen Testen fiktive Angaben.
+
+Registriere einen Kunden über `/s/barbershop-a`, öffne die Karte und buche im Barberbereich einen Besuch. Für die direkte Kameraprobe auf einem zweiten Handy muss die Anwendung über eine für das Handy erreichbare HTTPS-Adresse laufen. Am lokalen Rechner kannst du die Kamera über `localhost` oder `127.0.0.1` testen. Alle Buchungen und Karten der lokalen Umgebung bleiben in `.data/` erhalten.
+
+## Fachliche Regeln
+
+- Standardshops starten mit einer festen Vorlage. Bei Premium kann der Plattformadmin das Programm je Shop pflegen und die Bearbeitung für den Inhaber dieses Shops freigeben.
+- Beim Wechsel von Premium zu Standard bleiben die vorhandenen Regeln bestehen. Sie können erst nach einem erneuten Wechsel zu Premium geändert werden.
+- Rabattregeln gelten für Rang und Dienstleistung. Das Kassenpersonal sieht den zutreffenden Rabatt und berücksichtigt ihn bei der Abrechnung.
+- Ein Aufstieg setzt den Fortschritt im neuen Rang auf null. Aktuelle Umsetzung: Überschüssige Punkte werden verworfen. Die Verfallsfrist beginnt mit dem Eintritt in den Rang. Bei Ablauf fällt der Kunde eine Stufe zurück und der Fortschritt beginnt erneut bei null. Diese Punkte sind für den Piloten fachlich zu bestätigen.
+- Kartentausch nach Ausweisabgleich vor Ort: Das Shopteam bestätigt, dass Name und Straße übereinstimmen. Rang und Punkte bleiben erhalten, der bisherige QR-Code und Kartenlink werden ungültig. Rangvio erfasst keine Ausweiskopie.
+
+## Hosting und Freigabe zum Pilotbetrieb
+
+Ein Node-Dienst stellt Oberfläche, API und Wallet-Synchronisierung bereit. Die lokale Entwicklung nutzt PGlite. Der Betrieb verwendet PostgreSQL über `DATABASE_URL`. Die Render-Vorlage sieht beide Dienste in Frankfurt und keine öffentlich erreichbare Datenbank vor. Automatische Live-Deployments sind ausgeschaltet.
+
+1. Privat-Repository im persönlichen GitHub-Konto einrichten. GitHub Actions prüft Build, Tests und Abhängigkeiten vor der ersten Veröffentlichung.
+2. Render-Konto und Kosten bestätigen. Blueprint aus dem privaten Repository importieren und eine stabile HTTPS-Adresse einrichten. Endgültige Adresse vor der Ausgabe echter Karten und gedruckter QR-Codes setzen. Beim Testlauf prüfen, dass auf Render verschiedene Geräte getrennt gezählt werden, wenn die Anmeldung und Registrierung pro Verbindung begrenzt werden.
+3. Betreiberangaben und Datenschutzhinweise hinterlegen. Das Betriebs- und Wiederherstellungsverfahren mit dem Pilotshop abstimmen. Automatische Backups und eine Wiederherstellung prüfen, bevor echte Kundendaten aufgenommen werden.
+4. Zugangsdaten ausschließlich im Secret-Bereich des Hostings setzen. `RANGVIO_ADMIN_EMAIL` und `RANGVIO_ADMIN_PASSWORD` dienen der Erstanlage des Plattformadmins. Die Variablen nach erfolgreicher Anlage aus dem laufenden Betrieb entfernen. Die Produktionsinstanz benötigt eine Datenbank und `PUBLIC_BASE_URL` mit HTTPS.
+5. [Apple und Google Wallet einrichten](server/wallet/README.md). Anschließend mit einem echten iPhone und Android-Gerät Karten speichern, scannen, Punkte aktualisieren und einen Kartentausch prüfen. Vor der allgemeinen Ausgabe muss insbesondere Google den Aussteller freigeben und das Apple-Aussteller- und Markenmodell geklärt sein.
+6. Mit dem Pilotshop den Starttermin freigeben. Shop anlegen, Vorlage prüfen, Inhaber und Team einrichten und den Registrierungs-QR-Code ausgeben.
+
+`npm run build` und danach `npm test` prüfen die Anwendung. `npm audit --audit-level=high` prüft die bekannten Risiken der installierten Abhängigkeiten. Die Auslieferung verwendet die in `package-lock.json` festgehaltenen Pakete.
+
+Für geprüfte Datenschutzanfragen gibt es ein Betreiberwerkzeug in `server/core/privacy.mjs`. Es gleicht Shop, Name und Straße exakt ab und zeigt standardmäßig eine Vorschau. Der Export enthält keine Kartenschlüssel. Bei ausdrücklich bestätigter Ausführung werden die Identitätsdaten pseudonymisiert und die Karten gesperrt. Verwende dafür ausschließlich einen autorisierten Betreiberzugang, übergib Kundendaten privat über die Standardeingabe und berücksichtige Aufbewahrungsfristen und Sicherungskopien.
