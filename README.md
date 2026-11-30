@@ -42,6 +42,8 @@ Für die Schaltfläche „Pilotgespräch anfragen“ kannst du `PILOT_CONTACT_UR
 
 Die [öffentliche Projektvorschau](https://artgju.github.io/rangvio/) läuft auf GitHub Pages. Sie enthält die Verkaufsseite und eine klickbare Demo mit Beispieldaten. GitHub Actions erstellt diese Vorschau mit `npm run build:preview` und veröffentlicht sie aus `dist-preview/`. Für einen Upload auf einer eigenen Adresse oder bei Cloudflare Pages kann derselbe Ordner mit dem Standard-Basispfad `/` gebaut werden.
 
+Sobald der öffentliche Anwendungsserver läuft, setze `RANGVIO_APP_URL` in GitHub unter **Settings → Secrets and variables → Actions → Variables** auf seine HTTPS-Basisadresse und starte den Pages-Workflow erneut. Der Shop-Login auf der Verkaufsseite führt dann zu `/app` auf dieser Adresse. Ohne konfigurierte Adresse zeigt er den Status und den Link zur Produktdemo.
+
 1. Den zu veröffentlichenden Stand im GitHub-Repository prüfen. GitHub Actions prüft Build, Tests und Abhängigkeiten bei Änderungen.
 2. Render-Konto und Kosten bestätigen. Blueprint aus dem Repository importieren und eine stabile HTTPS-Adresse einrichten. Endgültige Adresse vor der Ausgabe echter Karten und gedruckter QR-Codes setzen. Beim Testlauf prüfen, dass auf Render verschiedene Geräte getrennt gezählt werden, wenn die Anmeldung und Registrierung pro Verbindung begrenzt werden.
 3. Betreiberangaben und Datenschutzhinweise hinterlegen. Das Betriebs- und Wiederherstellungsverfahren mit dem Pilotshop abstimmen. Automatische Backups und eine Wiederherstellung prüfen, bevor echte Kundendaten aufgenommen werden.

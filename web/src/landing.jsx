@@ -7,16 +7,19 @@ import './landing.css';
 
 const staticPreview = import.meta.env.MODE === 'sales-preview';
 
-function previewContactUrl() {
-  const value = import.meta.env.VITE_PREVIEW_CONTACT_URL;
+function publicHttpsUrl(value) {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+    if (url.protocol === 'https:' && !url.username && !url.password) return url;
   } catch {
     return undefined;
   }
 }
+
+const previewAppUrl = publicHttpsUrl(import.meta.env.VITE_PREVIEW_APP_URL);
+const shopLoginUrl = staticPreview ? (previewAppUrl && new URL('/app', previewAppUrl).href) : '/app';
+const shopLoginHref = shopLoginUrl || '#shop-login';
 
 const flow = [
   { Icon: QrCode, title: 'Karte holen', text: 'Der Kunde scannt den QR-Code im Laden und erstellt seine persönliche Treuekarte.' },
@@ -41,7 +44,7 @@ function SalesHeader() {
           <a href="#demo">Produktdemo</a>
           <a href="#programm">Für deinen Shop</a>
         </nav>
-        {!staticPreview && <a href="/app" className="sales-login"><LogIn size={17} aria-hidden="true" /> Shop-Login</a>}
+        <a href={shopLoginHref} className="sales-login"><LogIn size={17} aria-hidden="true" /> Shop-Login</a>
       </div>
     </header>
   );
@@ -106,6 +109,12 @@ function Program() {
             <li><TrendingUp size={19} aria-hidden="true" /><span>Eigene Rangnamen, Schwellen und Verfallsfristen</span></li>
             <li><Settings2 size={19} aria-hidden="true" /><span>Rabatte je Rang und Leistung</span></li>
           </ul>
+          {!shopLoginUrl && (
+            <aside className="sales-login-status" id="shop-login" aria-labelledby="shop-login-title">
+              <h3 id="shop-login-title">Shop-Login</h3>
+              <p>Der Online-Zugang ist noch nicht freigeschaltet. In der <a href="#demo">Produktdemo</a> kannst du den Ablauf schon ausprobieren.</p>
+            </aside>
+          )}
         </div>
         <div className="sales-rules" aria-label="Beispiel für die Regeln eines Barbershops">
           <div className="sales-rules-head">
@@ -142,7 +151,9 @@ function Questions() {
 }
 
 export function Landing() {
-  const [site, setSite] = useState(() => staticPreview ? { pilotContactUrl: previewContactUrl() } : {});
+  const [site, setSite] = useState(() => staticPreview ? {
+    pilotContactUrl: publicHttpsUrl(import.meta.env.VITE_PREVIEW_CONTACT_URL)?.href,
+  } : {});
 
   useEffect(() => {
     if (staticPreview) return;
@@ -177,7 +188,7 @@ export function Landing() {
             {site.privacyUrl && <a href={site.privacyUrl} rel="noreferrer">Datenschutz</a>}
             {site.imprintUrl && <a href={site.imprintUrl} rel="noreferrer">Impressum</a>}
             <a href="#demo">Produktdemo</a>
-            {!staticPreview && <a href="/app">Shop-Login</a>}
+            <a href={shopLoginHref}>Shop-Login</a>
           </nav>
         </div>
       </footer>

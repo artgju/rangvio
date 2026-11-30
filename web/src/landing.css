@@ -16,9 +16,9 @@
 .sales-nav { display: flex; justify-content: center; align-items: center; gap: clamp(1.05rem, 2.9vw, 3rem); }
 .sales-nav a, .sales-login, .sales-footer nav a { text-decoration: none; color: var(--sales-ink); font-size: .89rem; font-weight: 660; }
 .sales-nav a { padding-block: .55rem; }
-.sales-nav a:hover, .sales-login:hover, .sales-footer nav a:hover { color: var(--sales-accent-dark); text-decoration: underline; text-underline-offset: .25em; }
-.sales-login { display: inline-flex; align-items: center; min-height: 44px; gap: .5rem; white-space: nowrap; }
-.sales-login svg { color: var(--sales-muted); }
+.sales-nav a:hover, .sales-footer nav a:hover { color: var(--sales-accent-dark); text-decoration: underline; text-underline-offset: .25em; }
+.sales-login { display: inline-flex; align-items: center; min-height: 44px; gap: .45rem; padding-inline: .7rem; white-space: nowrap; border: 1px solid #c9cce0; border-radius: 7px; color: var(--sales-accent-dark); }
+.sales-login:hover { background: #ebefff; border-color: var(--sales-accent); }
 
 .sales-hero { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.16fr); gap: clamp(1.5rem, 4.35vw, 5.8rem); align-items: center; padding-block: clamp(1.75rem, 3.2vw, 4.2rem); }
 .sales-hero-copy { min-width: 0; }
@@ -65,6 +65,10 @@
 .sales-program-copy ul { display: grid; gap: .75rem; list-style: none; padding: 0; margin: 1.35rem 0 0; }
 .sales-program-copy li { display: flex; align-items: flex-start; gap: .66rem; font-size: .96rem; line-height: 1.45; }
 .sales-program-copy li svg { color: var(--sales-accent-dark); margin-top: .08rem; }
+.sales-login-status { margin-top: 1.4rem; padding: .85rem 1rem; border: 1px solid #c7d2f3; border-radius: 8px; background: #f6f8ff; scroll-margin-top: 1rem; }
+.sales-login-status h3 { font-size: 1rem; }
+.sales-login-status p { margin-top: .2rem; color: var(--sales-muted); font-size: .92rem; }
+.sales-login-status a { color: var(--sales-accent-dark); text-underline-offset: .18em; }
 .sales-rules { border: 1px solid #ccd5ec; border-radius: 12px; background: #fdfdfb; color: var(--sales-ink); padding: clamp(.95rem, 2vw, 2rem); min-width: 0; box-shadow: 0 8px 22px #2531770d; }
 .sales-rules-head { display: flex; align-items: center; gap: .7rem; padding-bottom: .85rem; }
 .sales-rules-head small, .sales-rank-example small { display: block; font-size: .8rem; color: var(--sales-muted); }
