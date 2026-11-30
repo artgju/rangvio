@@ -60,10 +60,10 @@ export async function createStaff(db, { email, hash, role, shopId }) {
   );
 }
 
-export async function createCustomer(db, { shop, name, street, points = 0, now }) {
+export async function createCustomer(db, { id = randomUUID(), shop, name, street, rank = shop.program.ranks[0], points = 0, now }) {
   return db.one(
     'INSERT INTO customers (id, shop_id, name, street, name_key, street_key, rank_id, points, entered_rank_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (shop_id, name_key, street_key) DO NOTHING RETURNING *',
-    [randomUUID(), shop.id, name, street, normalized(name), normalized(street), shop.program.ranks[0].id, points, now.toISOString()],
+    [id, shop.id, name, street, normalized(name), normalized(street), rank.id, points, now.toISOString()],
   );
 }
 
@@ -145,6 +145,19 @@ export function viewCard(card, customer, shop, revealToken = true) {
 }
 
 export const demoPassword = 'Rangvio-Lokal!2026';
+const demoAdminEmail = 'admin@rangvio.test';
+const demoShopSuffixes = ['a', 'b'];
+const demoShopEmails = (suffix) => [`inhaber-${suffix}@rangvio.test`, `barber-${suffix}@rangvio.test`];
+
+export async function demoAccounts(db) {
+  const emails = [demoAdminEmail, ...demoShopSuffixes.flatMap(demoShopEmails)];
+  return db.rows(`
+    SELECT staff.email, staff.role, shops.name AS "shopName"
+    FROM staff LEFT JOIN shops ON staff.shop_id = shops.id
+    WHERE staff.active AND staff.email = ANY($1::text[])
+    ORDER BY shops.name NULLS FIRST, staff.role DESC, staff.email
+  `, [emails]);
+}
 
 export async function bootstrap(db, options, now) {
   const { demo, adminEmail, adminPassword } = options;
@@ -164,12 +177,12 @@ export async function bootstrap(db, options, now) {
     return;
   }
 
-  if (await db.one("SELECT id FROM staff WHERE email = 'admin@rangvio.test'")) return;
-  const passwords = await Promise.all(Array.from({ length: 5 }, () => passwordHash(demoPassword)));
+  if (await db.one('SELECT id FROM staff WHERE email = $1', [demoAdminEmail])) return;
+  const passwords = await Promise.all(Array.from({ length: 1 + 2 * demoShopSuffixes.length }, () => passwordHash(demoPassword)));
   await db.tx(async (tx) => {
     let passwordIndex = 0;
-    await createStaff(tx, { email: 'admin@rangvio.test', hash: passwords[passwordIndex++], role: 'admin' });
-    for (const suffix of ['a', 'b']) {
+    await createStaff(tx, { email: demoAdminEmail, hash: passwords[passwordIndex++], role: 'admin' });
+    for (const suffix of demoShopSuffixes) {
       const premium = suffix === 'b';
       const slug = `barbershop-${suffix}`;
       const shop = await createShop(tx, {
@@ -180,8 +193,9 @@ export async function bootstrap(db, options, now) {
         selfManage: premium,
         program: standardProgram(premium),
       }) ?? await requireShop(tx, slug, true, 'slug');
-      await createStaff(tx, { email: `inhaber-${suffix}@rangvio.test`, hash: passwords[passwordIndex++], role: 'owner', shopId: shop.id });
-      await createStaff(tx, { email: `barber-${suffix}@rangvio.test`, hash: passwords[passwordIndex++], role: 'barber', shopId: shop.id });
+      const [ownerEmail, barberEmail] = demoShopEmails(suffix);
+      await createStaff(tx, { email: ownerEmail, hash: passwords[passwordIndex++], role: 'owner', shopId: shop.id });
+      await createStaff(tx, { email: barberEmail, hash: passwords[passwordIndex++], role: 'barber', shopId: shop.id });
       const name = premium ? 'Emil Yilmaz' : 'Mika Weber';
       const customer = await createCustomer(tx, { shop, name, street: 'Musterstraße 12', points: premium ? 500 : 800, now });
       if (customer) await createCard(tx, customer.id, now);

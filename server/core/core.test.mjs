@@ -79,6 +79,8 @@ async function exercise(t, databaseUrl) {
   const owner = client();
   const barber = client();
   const visitor = client();
+  assert.equal(Object.hasOwn(await visitor('/api/session'), 'demoCustomerShops'), false);
+  await visitor('/api/demo/shops/barbershop-a/card', 'POST', {}, { expected: 404 });
   await visitor('/api/shops', 'GET', undefined, { expected: 401 });
   await admin('/api/session/login', 'POST', { email: adminEmail, password });
   await admin('/api/platform', 'PATCH', { active: false }, { origin: 'https://other.example', expected: 403 });

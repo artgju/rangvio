@@ -4,6 +4,10 @@ import { defineConfig } from 'vite';
 const previewAssets = [
   'rangvio.svg',
   'assets/rangvio-shop-urban.webp',
+  'assets/rangvio-editorial.webp',
+  'assets/rangvio-pass.webp',
+  'assets/type/barlow-condensed-bold.ttf',
+  'assets/type/barlow-license.txt',
 ];
 
 const copyPreviewAssets = {

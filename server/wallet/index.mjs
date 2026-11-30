@@ -27,9 +27,9 @@ function issueError(req, res, status, message, token) {
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
   }).end(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Treuekarte | Rangvio</title><style>
-    body{margin:0;padding:1.5rem;background:#f3f5fc;color:#172039;font:1rem/1.55 system-ui,sans-serif}
-    main{padding:2rem;max-width:25rem;margin:min(12vh,5rem) auto;background:white;border:1px solid #dce2f1;border-radius:1.2rem}
-    strong,a{color:#2547da}h1{margin:.5rem 0;font-size:1.45rem}a{display:inline-block;margin-top:.5rem;font-weight:600}
+    body{margin:0;padding:1.5rem;background:#f1eee6;color:#141613;font:1rem/1.55 system-ui,sans-serif}
+    main{padding:2rem;max-width:25rem;margin:min(12vh,5rem) auto;background:#161915;color:#f3f2eb;border-radius:.85rem}
+    strong,a{color:#c5f34c}h1{margin:.5rem 0;font-size:1.65rem}a{display:inline-block;margin-top:.5rem;font-weight:600}
     </style></head><body><main><strong>rangvio.</strong><h1>Deine Treuekarte</h1><p>${message}</p><a href="${destination}">Zurück zu Rangvio</a></main></body></html>`);
 }
 

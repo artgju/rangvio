@@ -1,0 +1,86 @@
+.access-page {
+  --ink: #141612;
+  --muted: #51554a;
+  --line: #c7c8bb;
+  --acid: #c5f34c;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: #f3f0e8;
+  color: var(--ink);
+}
+.access-main { flex: 1; }
+.access-page .public-header { background: #121411; border-color: #383b33; }
+.access-frame, .access-page .public-header-inner, .access-page .page-footer {
+  width: min(100% - 3rem, 1150px);
+  margin-inline: auto;
+}
+.access-page .public-header-inner { min-height: 65px; padding: .65rem 0; }
+.access-page .public-header .brand, .access-page .quiet-link { color: #f4f1e8; }
+.access-page .brand-point { color: var(--acid); }
+.access-page .quiet-link:hover { color: var(--acid); }
+.access-hero {
+  background-color: #151713;
+  background-image: linear-gradient(90deg,#151713 10%,#151713ef 33%,#14161112 80%),var(--access-art);
+  background-position: center, right 52%;
+  background-repeat: no-repeat;
+  background-size: cover, max(51%, 530px) auto;
+  color: #f1eee5;
+  border-bottom: 5px solid var(--acid);
+}
+.access-hero .access-frame { padding-block: clamp(1.1rem,3vw,2.4rem); }
+.access-hero h1, .access-panels h2 {
+  font-family: "Rangvio Display", Impact, "Arial Narrow", sans-serif;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  text-transform: uppercase;
+}
+.access-hero h1 { font-size: clamp(3rem,7vw,6.5rem); line-height: .96; }
+.access-hero h1 span { color: var(--acid); }
+.access-panels {
+  display: grid;
+  padding-block: clamp(1.35rem,3.4vw,3rem);
+  gap: clamp(1.35rem,4vw,4.5rem);
+  justify-content: start;
+}
+.access-panels:has(.demo-shortcuts) { grid-template-columns: minmax(0,.85fr) minmax(0,1.2fr); }
+.access-signin { width: min(100%, 430px); min-width: 0; align-self: start; }
+.access-panels h2 { color: var(--ink); font-size: clamp(1.8rem,3vw,2.65rem); line-height: 1.04; }
+.access-signin > p { font-size: .94rem; margin: .45rem 0 1.35rem; }
+.access-signin .stack { gap: .9rem; }
+.access-signin input { color: var(--ink); background: #fffcf5; border-color: #a5a89b; border-radius: 4px; }
+.access-signin .button.primary { margin-top: .25rem; background: #171a14; color: white; border-radius: 4px; box-shadow: none; justify-content: space-between; }
+.access-signin .button.primary:hover:not(:disabled) { background: #34431c; }
+.access-page :focus-visible { outline-color: #588219; }
+.access-page .demo-shortcuts {
+  display: grid; color: var(--ink); gap: .65rem; align-content: start; padding: 0;
+  border: 0; font-size: 1rem; min-width: 0;
+}
+.access-page .demo-shortcuts h2 { display: flex; align-items: center; gap: .6rem; }
+.access-page .demo-shortcuts h3 { margin-top: .5rem; color: #49503f; font-size: .73rem; letter-spacing: .09em; text-transform: uppercase; }
+.access-page .demo-shortcuts .demo-customer-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap: .55rem; }
+.demo-customer-link {
+  display: flex; justify-content: space-between; align-items: center; gap: .6rem;
+  color: #171a14; background: var(--acid); border: 1px solid #a8cf44;
+  border-radius: 4px; padding: .9rem 1rem; text-decoration: none; transition: background-color .15s;
+}
+.demo-customer-link:hover { background: #d5ff67; }
+.demo-customer-link > span { display: grid; min-width: 0; gap: .2rem; }
+.demo-customer-link strong { font-size: 1.07rem; line-height: 1.15; overflow-wrap: anywhere; }
+.demo-customer-link span span { font-size: .81rem; }
+.access-page .demo-shortcuts .demo-staff-links { display: flex; gap: .4rem; flex-wrap: wrap; }
+.access-page .demo-staff-links .button {
+  background: #fcfaf4; color: var(--ink); border-radius: 4px; border-color: #b6baaa;
+  min-height: 42px; padding: .55rem .78rem; overflow-wrap: anywhere;
+}
+.access-page .demo-staff-links .button:hover { background: #e9ecd9; border-color: #687155; }
+.access-page .demo-shortcuts > p { font-size: .83rem; }
+.access-page > .page-footer { padding: .95rem 0 1.2rem; border-color: var(--line); }
+.access-page .page-footer .brand-point { color: #485633; }
+@media (max-width: 740px) {
+  .access-frame, .access-page .public-header-inner, .access-page .page-footer { width: min(100% - 2rem, 560px); }
+  .access-panels:has(.demo-shortcuts) { grid-template-columns: minmax(0,1fr); }
+  .access-panels .demo-shortcuts { order: -1; padding-bottom: 1.3rem; border-bottom: 1px solid var(--line); }
+  .access-signin { width: 100%; }
+  .access-hero { background-size: cover, max(55%, 280px) auto; }
+}

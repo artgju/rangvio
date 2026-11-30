@@ -1,6 +1,6 @@
 import { createLimiter, createSessions, emailAddress, viewUser } from './auth.mjs';
 import { openDatabase } from './db.mjs';
-import { bootstrap, platformActive } from './model.mjs';
+import { bootstrap, demoAccounts, platformActive } from './model.mjs';
 import { createOperations } from './operations.mjs';
 import { ApiError, record } from './rules.mjs';
 import { createWalletState } from './wallet-state.mjs';
@@ -9,6 +9,7 @@ const settings = /^\/api\/shops\/([a-f0-9-]{36})(?:\/(program|staff|scan|visits|
 const staffSettings = /^\/api\/shops\/([a-f0-9-]{36})\/staff\/([a-f0-9-]{36})$/u;
 const landing = /^\/api\/public\/shops\/([a-z0-9-]{2,64})(?:\/(register))?$/u;
 const cardRoute = /^\/api\/public\/cards\/([a-zA-Z0-9_-]{32})$/u;
+const demoCardRoute = /^\/api\/demo\/shops\/([a-z0-9-]{2,64})\/card$/u;
 const maxBody = 64 * 1024;
 
 function respond(res, status, value) {
@@ -81,7 +82,14 @@ export async function createCore({
   const actions = createOperations(db, { demo, clock });
 
   async function session(user) {
-    return { user: viewUser(user), platformActive: await platformActive(db), demo };
+    const active = await platformActive(db);
+    return {
+      user: viewUser(user), platformActive: active, demo,
+      ...(demo && !user ? {
+        demoAccounts: await demoAccounts(db),
+        demoCustomerShops: active ? await db.rows('SELECT slug, name FROM shops WHERE active ORDER BY name, slug') : [],
+      } : {}),
+    };
   }
 
   async function handle(req, res, url) {
@@ -91,8 +99,9 @@ export async function createCore({
     const staff = staffSettings.exec(pathname);
     const publicShop = landing.exec(pathname);
     const publicCard = cardRoute.exec(pathname);
+    const demoCard = demoCardRoute.exec(pathname);
     const exact = ['/api/session', '/api/session/login', '/api/session/logout', '/api/shops', '/api/platform'];
-    if (!shop && !staff && !publicShop && !publicCard && !exact.includes(pathname)) return false;
+    if (!shop && !staff && !publicShop && !publicCard && !demoCard && !exact.includes(pathname)) return false;
 
     try {
       let input;
@@ -110,8 +119,8 @@ export async function createCore({
         limit(req, 'login-user', 12, 15 * 60_000, email);
         result = await session(await auth.login(req, res, email, input.password));
       } else if (pathname === '/api/session/logout' && method === 'POST') {
+        result = demo ? await session(null) : {};
         await auth.logout(req, res);
-        result = {};
       } else if (publicShop && !publicShop[2] && method === 'GET') {
         result = await actions.publicShop(publicShop[1]);
       } else if (publicShop?.[2] === 'register' && method === 'POST') {
@@ -120,6 +129,8 @@ export async function createCore({
         status = 201;
       } else if (publicCard && method === 'GET') {
         result = await actions.publicCard(publicCard[1]);
+      } else if (demoCard && method === 'POST') {
+        result = await actions.demoCard(demoCard[1]);
       } else {
         const user = await auth.read(req);
         if (pathname === '/api/shops' && method === 'GET') result = await actions.shops(user);

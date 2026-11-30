@@ -19,7 +19,8 @@ export function createApple({ passType, team, cert, key, wwdr, passphrase, secre
   }
   const signing = { wwdr, signerCert: cert, signerKey: key, signerKeyPassphrase: passphrase };
   const secureContext = createSecureContext({ cert: `${cert.trim()}\n${wwdr.trim()}`, key, passphrase });
-  const assets = Object.fromEntries(['icon.png', 'icon@2x.png', 'icon@3x.png'].map(name => [
+  const imageFiles = ['icon.png', 'icon@2x.png', 'icon@3x.png', 'strip.png', 'strip@2x.png', 'strip@3x.png'];
+  const assets = Object.fromEntries(imageFiles.map(name => [
     name, readFileSync(new URL(`./assets/${name}`, import.meta.url)),
   ]));
   let pushConnection;
@@ -35,9 +36,9 @@ export function createApple({ passType, team, cert, key, wwdr, passphrase, secre
       organizationName: 'Rangvio',
       logoText: 'rangvio.',
       description: `Rangvio Treuekarte für ${card.shop.name}`,
-      foregroundColor: 'rgb(255, 255, 255)',
-      backgroundColor: 'rgb(41, 73, 220)',
-      labelColor: 'rgb(220, 230, 255)',
+      foregroundColor: 'rgb(243, 242, 235)',
+      backgroundColor: 'rgb(22, 25, 21)',
+      labelColor: 'rgb(197, 243, 76)',
       webServiceURL: `${origin}/api/wallet/apple`,
       authenticationToken: authToken(card.serial),
       sharingProhibited: true,

@@ -28,6 +28,7 @@ export const segment = encodeURIComponent;
 export const shopPath = (id) => '/shops/' + segment(id);
 export const publicShopPath = (slug) => '/public/shops/' + segment(slug);
 export const cardHref = (token) => '/c/' + segment(token);
+export const demoCustomerHref = (slug) => '/demo/kunde/' + segment(slug);
 export const registrationHref = (slug) => '/s/' + segment(slug);
 export const registrationUrl = (slug) => window.location.origin + registrationHref(slug);
 export const pointLabel = (points) =>

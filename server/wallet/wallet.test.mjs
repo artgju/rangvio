@@ -96,6 +96,7 @@ test('Google Wallet creates the approved shop card, signs a restricted save link
   assert.ok(verified);
   assert.deepEqual(JSON.parse(Buffer.from(claims, 'base64url')).payload, { loyaltyObjects: [{ id: object.id }] });
   assert.equal(object.barcode.value, card.qrCode);
+  assert.equal(object.heroImage.sourceUri.uri, baseUrl + '/assets/rangvio-wallet-hero.jpg');
   assert.equal(object.loyaltyPoints.balance.string, '3,5');
   assert.equal(object.textModulesData[1].body, 'Bart: 12,5 %');
   assert.equal(object.textModulesData.find(({ id }) => id === 'product-credit').body, 'Vuvu Digitals');
@@ -165,6 +166,9 @@ test('Apple Wallet signs a pass without customer data and handles update registr
     assert.ok(!JSON.stringify(pass).includes(card.token));
     assert.ok(!JSON.stringify(pass).includes(card.name));
     assert.ok(JSON.parse(bundle['manifest.json'])['icon.png']);
+    for (const [file, width] of [['strip.png', 375], ['strip@2x.png', 750], ['strip@3x.png', 1125]]) {
+      assert.equal(bundle[file].readUInt32BE(16), width);
+    }
     assert.ok(bundle.signature.length > 200);
     const listing = `/api/wallet/apple/v1/devices/test-device/registrations/${passType}`;
     const registration = `${listing}/${card.serial}`;

@@ -9,7 +9,7 @@ const project = fileURLToPath(new URL('../', import.meta.url));
 const contentTypes = {
   '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2', '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.jpg': 'image/jpeg',
 };
 
 function httpUrl(value, httpsRequired = true) {
@@ -106,7 +106,7 @@ export async function start({ env = process.env, demo = false, host, port = Numb
         res.writeHead(200, { 'Content-Type': contentTypes['.svg'] });
         return res.end(req.method === 'HEAD' ? undefined : appleBadge);
       }
-      if (read && (/^\/assets\/[a-zA-Z0-9_.-]+$/.test(pathname) || /^\/(?:favicon|rangvio)\.(?:ico|svg|png)$/.test(pathname))) {
+      if (read && (/^\/assets\/(?:type\/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(pathname) || /^\/(?:favicon|rangvio)\.(?:ico|svg|png)$/.test(pathname))) {
         const type = contentTypes[extname(pathname)];
         if (!type) return sendJson(res, 404, { error: 'Datei nicht gefunden.' });
         const file = await readFile(resolve(dist, pathname.slice(1))).catch((error) => {
@@ -114,7 +114,7 @@ export async function start({ env = process.env, demo = false, host, port = Numb
           throw error;
         });
         if (!file) return sendJson(res, 404, { error: 'Datei nicht gefunden.' });
-        res.setHeader('Cache-Control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+        res.setHeader('Cache-Control', /-[\w-]{8,}\.(?:js|css)$/.test(pathname) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate');
         res.writeHead(200, { 'Content-Type': type });
         return res.end(req.method === 'HEAD' ? undefined : file);
       }

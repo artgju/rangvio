@@ -298,17 +298,35 @@ export function createOperations(db, { clock, demo }) {
       });
     },
 
+    async demoCard(slug) {
+      if (!demo) throw new ApiError(404, 'Diese Ansicht ist nicht verfügbar.');
+      return db.tx(async (tx) => {
+        const enabled = await platformActive(tx, true);
+        const shop = await requireShop(tx, slug, true, 'slug');
+        verifyActive(shop, enabled);
+        const id = 'demo:' + shop.id;
+        const now = clock();
+        let customer = await tx.one('SELECT * FROM customers WHERE id = $1 AND shop_id = $2', [id, shop.id]);
+        if (!customer) {
+          const ranks = shop.program.ranks;
+          const rank = ranks[Math.max(0, ranks.length - 2)];
+          const points = Math.floor((rank.pointsRequired ?? 0) * 0.7 / 100) * 100;
+          customer = await createCustomer(tx, { id, shop, name: 'Mika Weber', street: '', rank, points, now });
+          if (customer) await createCard(tx, id, now);
+        }
+        if (!customer || customer.anonymized_at) throw new ApiError(404, 'Die Beispielkarte für diesen Shop ist nicht verfügbar.');
+        customer = await refreshRank(tx, customer, shop, now);
+        const card = await currentCard(tx, id);
+        if (!card) throw new ApiError(404, 'Die Beispielkarte für diesen Shop ist nicht verfügbar.');
+        return { card: viewCard(card, customer, shop) };
+      });
+    },
+
     async sample(user, id) {
       if (!demo) throw new ApiError(404, 'Diese Ansicht ist nicht verfügbar.');
       shopStaff(user, id, true);
       const shop = await requireShop(db, id);
-      const names = new Map([['barbershop-a', 'Mika Weber'], ['barbershop-b', 'Emil Yilmaz']]);
-      const name = names.get(shop.slug);
-      const customer = name ? await db.one('SELECT * FROM customers WHERE shop_id = $1 AND name_key = $2 AND street_key = $3',
-        [id, normalized(name), normalized('Musterstraße 12')]) : null;
-      if (!customer) throw new ApiError(404, 'Für diesen Barbershop gibt es keine Beispielkarte.');
-      const card = await currentCard(db, customer.id);
-      return this.publicCard(card.token);
+      return this.demoCard(shop.slug);
     },
   };
 }

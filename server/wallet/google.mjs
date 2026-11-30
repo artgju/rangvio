@@ -92,7 +92,7 @@ export function createGoogle({ issuerId, serviceAccount, origin, fetcher = fetch
         },
         reviewStatus: 'UNDER_REVIEW',
         multipleDevicesAndHoldersAllowedStatus: 'ONE_USER_ALL_DEVICES',
-        hexBackgroundColor: '#2949DC',
+        hexBackgroundColor: '#161915',
       });
       if (result.status === 409) {
         await result.body?.cancel();
@@ -126,6 +126,10 @@ export function createGoogle({ issuerId, serviceAccount, origin, fetcher = fetch
     }
     return {
       state: 'ACTIVE',
+      heroImage: {
+        sourceUri: { uri: `${origin}/assets/rangvio-wallet-hero.jpg` },
+        contentDescription: { defaultValue: { language: 'de-DE', value: 'Rangvio-Kartenmotiv mit silbernem Scherkopf' } },
+      },
       barcode: { type: 'QR_CODE', value: card.qrCode, alternateText: card.qrCode },
       loyaltyPoints: { label: 'Punkte', balance: { string: format.format(card.points) } },
       textModulesData: [...details, credit],

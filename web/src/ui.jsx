@@ -1,7 +1,11 @@
 import React, { useEffect, useId, useState } from 'react';
 import QRCode from 'qrcode';
-import { AlertCircle, CheckCircle2, Copy, LoaderCircle, X } from 'lucide-react';
-import { api } from './api.js';
+import { AlertCircle, CheckCircle2, Copy, ExternalLink, LoaderCircle, X } from 'lucide-react';
+import { api, demoCustomerHref } from './api.js';
+
+export function DemoCardLink({ slug }) {
+  return <a className="button outline" href={demoCustomerHref(slug)} target="_blank" rel="noreferrer">Kundenansicht öffnen <ExternalLink size={16} aria-hidden="true" /></a>;
+}
 
 export function Brand({ href = import.meta.env.BASE_URL }) {
   return (

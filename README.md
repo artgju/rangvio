@@ -24,6 +24,8 @@ npm run demo
 
 Das Passwort für die lokalen Testkonten lautet `Rangvio-Lokal!2026`. Diese Konten existieren nur in der ausdrücklich gestarteten Beispieldatenbank. Verwende zum lokalen Testen fiktive Angaben.
 
+Öffne unter `/app` die **Lokalen Testzugänge** und wähle unter **Als Kunde** einen aktiven Shop. Die Vorführkarte von Mika Weber öffnet sich ohne Passwort. Für den ersten Beispielshop führt auch `/demo/kunde/barbershop-a` direkt dorthin. Im angemeldeten Shop-Arbeitsbereich öffnet **Kundenansicht öffnen** dieselbe Karte in einem zweiten Tab. So kannst du einen Besuch buchen und beim Wechsel zur Karte den neuen Punktestand zeigen.
+
 Registriere einen Kunden über `/s/barbershop-a`, öffne die Karte und buche im Barberbereich einen Besuch. Für die direkte Kameraprobe auf einem zweiten Handy muss die Anwendung über eine für das Handy erreichbare HTTPS-Adresse laufen. Am lokalen Rechner kannst du die Kamera über `localhost` oder `127.0.0.1` testen. Alle Buchungen und Karten der lokalen Umgebung bleiben in `.data/` erhalten.
 
 ## Fachliche Regeln

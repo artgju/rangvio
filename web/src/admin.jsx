@@ -4,7 +4,7 @@ import {
   ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, UsersRound,
 } from 'lucide-react';
 import { api, registrationHref, registrationUrl, requestId, segment, shopPath } from './api.js';
-import { Button, Chip, CopyField, Dialog, Field, Loading, Notice, QrImage, Toggle } from './ui.jsx';
+import { Button, Chip, CopyField, DemoCardLink, Dialog, Field, Loading, Notice, QrImage, Toggle } from './ui.jsx';
 import { Barber } from './barber.jsx';
 
 function DashboardHeading({ shop, admin }) {
@@ -27,7 +27,7 @@ function ShopCreate({ onClose, onCreated }) {
     const next = event.target.value;
     setName(next);
     if (!slugChanged) {
-      const suggested = next.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFKD').replace(/[^a-z0-9 -]/g, '').trim().replace(/[s-]+/g, '-').slice(0, 60);
+      const suggested = next.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFKD').replace(/[^a-z0-9 -]/g, '').trim().replace(/[ -]+/g, '-').slice(0, 60).replace(/^-|-$/g, '');
       setSlug(suggested);
     }
   }
@@ -412,7 +412,10 @@ export function Management({ session, shops, onShopChange, onPlatformChange }) {
       </aside>
       <main id="main" className="management-main">
         <div className="management-heading"><DashboardHeading shop={shop} admin={admin} />
-          {admin && <PlatformControl active={session.platformActive} onChange={onPlatformChange} />}
+          <div className="panel-actions">
+            {session.demo && session.platformActive && shop?.active && <DemoCardLink slug={shop.slug} />}
+            {admin && <PlatformControl active={session.platformActive} onChange={onPlatformChange} />}
+          </div>
         </div>
         {!session.platformActive && <Notice tone="info">Die Plattform ist pausiert. Kunden- und Shopaktionen sind eingeschränkt.</Notice>}
         {shop ? (

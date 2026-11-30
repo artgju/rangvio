@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Camera, Check, ChevronRight, CircleCheck, KeyRound, ScanLine, Scissors, Store, X } from 'lucide-react';
 import { api, cardHref, pointLabel, requestId, shopPath } from './api.js';
-import { Button, Chip, CopyField, Field, Notice } from './ui.jsx';
+import { Button, Chip, CopyField, DemoCardLink, Field, Notice } from './ui.jsx';
 
 export function Scanner({ onScan, onClose }) {
   const video = useRef(null);
@@ -134,7 +134,7 @@ function BookingConfirmation({ booking, onReset }) {
   );
 }
 
-export function Barber({ shop, platformActive, embedded = false }) {
+export function Barber({ shop, platformActive, embedded = false, demo = false }) {
   const [view, setView] = useState('visits');
   const [camera, setCamera] = useState(false);
   const [enteredCode, setEnteredCode] = useState('');
@@ -202,6 +202,7 @@ export function Barber({ shop, platformActive, embedded = false }) {
         <span className="eyebrow"><Store size={15} />{shop.name}</span>
         <h1>Im Shop</h1>
         <p>Besuche buchen und Kundenkarten vor Ort wiederherstellen.</p>
+        {demo && shop.active && platformActive && <div className="panel-actions"><DemoCardLink slug={shop.slug} /></div>}
       </div>
       <nav className="mode-nav" aria-label="Shopaufgaben">
         <button type="button" aria-current={view === 'visits' ? 'page' : undefined} onClick={() => { setView('visits'); reset(); }}><ScanLine size={18} /> Besuche</button>

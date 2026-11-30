@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LogOut } from 'lucide-react';
-import { api } from './api.js';
+import { api, cardHref, segment } from './api.js';
 import { Brand, Button, Chip, Footer, Loading, Notice } from './ui.jsx';
 import { CustomerCard, Login, Registration } from './public.jsx';
 import { Landing } from './landing.jsx';
@@ -34,8 +34,8 @@ function Workspace({ session, setSession }) {
     setBusy(true);
     setError('');
     try {
-      await api('/session/logout', { method: 'POST', body: {} });
-      setSession({ ...session, user: null });
+      const signedOut = await api('/session/logout', { method: 'POST', body: {} });
+      setSession({ ...session, ...signedOut, user: null });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -57,7 +57,7 @@ function Workspace({ session, setSession }) {
       {error && <div className="workspace-notice"><Notice>{error}</Notice></div>}
       {shops === null && !error && <main id="main" className="workspace-notice"><Loading /></main>}
       {shops !== null && (barber
-        ? shops[0] ? <Barber shop={shops[0]} platformActive={session.platformActive} /> :
+        ? shops[0] ? <Barber shop={shops[0]} platformActive={session.platformActive} demo={session.demo} /> :
           <main id="main" className="workspace-notice"><Notice>Deinem Zugang ist kein Shop zugewiesen.</Notice></main>
         : <Management session={session} shops={shops} onShopChange={updateShop} onPlatformChange={(platformActive) => setSession((current) => ({ ...current, platformActive }))} />)}
       <Footer />
@@ -85,6 +85,26 @@ function NotFound() {
   return <><header className="public-header"><div className="public-header-inner"><Brand /></div></header><main id="main" className="personal-shell"><section className="personal-panel"><h1>Seite nicht gefunden</h1><p>Überprüfe den Link oder kehre zur Startseite zurück.</p><a href="/" className="button primary">Zur Startseite</a></section></main><Footer /></>;
 }
 
+function DemoCustomer({ slug }) {
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/demo/shops/' + segment(slug) + '/card', { method: 'POST', body: {}, signal: controller.signal })
+      .then(({ card }) => {
+        if (!controller.signal.aborted) location.replace(cardHref(card.token) + '?demo=1');
+      })
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
+    return () => controller.abort();
+  }, [slug]);
+  return (
+    <><header className="public-header"><div className="public-header-inner"><Brand /></div></header>
+      <main id="main" className="personal-shell"><section className="personal-panel">
+        {error ? <><h1>Kundenansicht</h1><Notice>{error}</Notice><a className="button secondary" href="/app">Zur Zugangsauswahl</a></>
+          : <Loading label="Kundenkarte wird geöffnet …" />}
+      </section></main><Footer /></>
+  );
+}
+
 function Route() {
   if (import.meta.env.MODE === 'sales-preview') return <Landing />;
 
@@ -93,6 +113,7 @@ function Route() {
     if (!section) return <Landing />;
     if (rest.length === 0 && section === 's' && key) return <Registration slug={key} />;
     if (rest.length === 0 && section === 'c' && key) return <CustomerCard token={key} />;
+    if (section === 'demo' && key === 'kunde' && rest.length === 1) return <DemoCustomer slug={rest[0]} />;
     if (section === 'app' && key === undefined) return <Application />;
   } catch {
     return <NotFound />;

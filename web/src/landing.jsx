@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRight, Check, ChevronDown, LogIn, QrCode, ScanLine, Scissors, Settings2, Smartphone, TrendingUp } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, BadgePercent, ChevronDown, Layers3, QrCode, ScanLine, Scissors, Settings2, TrendingUp } from 'lucide-react';
 import { api } from './api.js';
 import { Brand, ProductCredit } from './ui.jsx';
 import { LandingDemo } from './landing-demo.jsx';
@@ -44,34 +44,39 @@ function SalesHeader() {
           <a href="#demo">Produktdemo</a>
           <a href="#programm">Für deinen Shop</a>
         </nav>
-        <a href={shopLoginHref} className="sales-login"><LogIn size={17} aria-hidden="true" /> Shop-Login</a>
+        <a href={shopLoginHref} className="sales-login">Shop-Login <ArrowUpRight size={17} aria-hidden="true" /></a>
       </div>
     </header>
   );
 }
 
 function SalesHero() {
+  const assetBase = import.meta.env.BASE_URL + 'assets/';
   return (
-    <section className="sales-wrap sales-hero" aria-labelledby="sales-title">
+    <section className="sales-hero" aria-labelledby="sales-title">
       <div className="sales-hero-copy">
-        <p className="sales-kicker"><span /> Kundenbindung für Barbershops</p>
-        <h1 id="sales-title">Aus Besuchern werden <em>Stammkunden.</em></h1>
-        <p className="sales-intro">Die digitale Treuekarte für deinen Barbershop. Dein Team scannt die Karte und bucht Punkte. Du bestimmst, welche Vorteile deine Stammkunden bekommen.</p>
+        <p className="sales-kicker"><span aria-hidden="true" /> Digitale Treuekarte für Barbershops</p>
+        <h1 id="sales-title">Guter Cut.<br /><em>Treue Kunden.</em></h1>
+        <p className="sales-intro">Nach dem Cut scannt dein Team die Karte. Deine Kunden sammeln Punkte, steigen im Rang auf und sehen ihre Rabatte direkt im Wallet.</p>
         <div className="sales-actions">
-          <a className="sales-button sales-primary" href="#demo">Demo ausprobieren <ArrowRight size={20} aria-hidden="true" /></a>
+          <a className="sales-button sales-primary" href="#demo">Demo ausprobieren <ArrowUpRight size={20} aria-hidden="true" /></a>
           <a className="sales-button sales-secondary" href="#ablauf">Ablauf ansehen <ArrowDown size={17} aria-hidden="true" /></a>
         </div>
-        <ul className="sales-quickfacts" aria-label="Voraussetzungen">
-          <li><Smartphone size={17} aria-hidden="true" /> Karte direkt am Handy</li>
-          <li><Check size={17} aria-hidden="true" /> Kasse bleibt wie sie ist</li>
-        </ul>
       </div>
       <figure className="sales-hero-visual">
-        <img src={`${import.meta.env.BASE_URL}assets/rangvio-shop-urban.webp`} width="1728" height="1152" fetchPriority="high" alt="Ein Barber mit langem Bart scannt den QR-Code auf dem Handy seines Kunden." />
-        <figcaption className="sales-booking-preview">
-          <span className="sales-booking-icon"><Check size={23} aria-hidden="true" /></span>
-          <span><small>Besuch gebucht</small><strong>Haarschnitt</strong></span>
-          <strong className="sales-booking-points">+4 Punkte</strong>
+        <img src={assetBase + 'rangvio-editorial.webp'} width="1024" height="688" fetchPriority="high" alt="Ein bärtiger Barber schneidet seinem Kunden einen Fade."
+          onError={(event) => {
+            const photo = event.currentTarget;
+            if (!photo.src.endsWith('/rangvio-shop-urban.webp')) {
+              photo.alt = 'Ein Barber scannt die Treuekarte seines Kunden.';
+              photo.src = assetBase + 'rangvio-shop-urban.webp';
+            }
+          }} />
+        <figcaption className="sales-sample-pass">
+          <div className="sales-pass-issuer"><Scissors size={15} aria-hidden="true" /> Studio Nord <span>Treuekarte</span></div>
+          <strong>Silber</strong>
+          <div className="sales-pass-account"><span>Mika Weber</span><span>6 / 10 Punkte</span></div>
+          <span className="sales-pass-progress" aria-hidden="true" />
         </figcaption>
       </figure>
     </section>
@@ -82,12 +87,12 @@ function SalesFlow() {
   return (
     <section className="sales-flow" id="ablauf" aria-labelledby="sales-flow-title">
       <div className="sales-wrap">
-        <h2 id="sales-flow-title">So läuft ein Besuch ab</h2>
+        <h2 id="sales-flow-title">Vom ersten Scan zum Stammkunden.</h2>
         <ol className="sales-flow-grid">
           {flow.map(({ Icon, title, text }, index) => (
             <li key={title}>
-              <span className="sales-flow-icon"><Icon size={24} aria-hidden="true" /></span>
-              <div><h3><span>{index + 1}.</span> {title}</h3><p>{text}</p></div>
+              <div className="sales-flow-index"><span>{String(index + 1).padStart(2, '0')}</span><Icon size={26} strokeWidth={1.6} aria-hidden="true" /></div>
+              <div><h3>{title}</h3><p>{text}</p></div>
             </li>
           ))}
         </ol>
@@ -101,13 +106,13 @@ function Program() {
     <section className="sales-program" id="programm" aria-labelledby="sales-program-title">
       <div className="sales-wrap sales-program-grid">
         <div className="sales-program-copy">
-          <p className="sales-kicker"><span /> Für deinen Shop</p>
-          <h2 id="sales-program-title">Dein Laden.<br />Dein Treueprogramm.</h2>
+          <p className="sales-kicker"><Settings2 size={15} aria-hidden="true" /> Für Shopinhaber</p>
+          <h2 id="sales-program-title">Dein Laden.<br />Deine Regeln.</h2>
           <p>Starte mit festen Regeln aus der Standardvorlage. Mit Premium bestimmst du, welche Leistungen Punkte bringen und welche Vorteile jeder Rang bietet.</p>
           <ul>
             <li><Scissors size={19} aria-hidden="true" /><span>Punkte pro Leistung, vom Barttrimmen bis zum Komplettservice</span></li>
-            <li><TrendingUp size={19} aria-hidden="true" /><span>Eigene Rangnamen, Schwellen und Verfallsfristen</span></li>
-            <li><Settings2 size={19} aria-hidden="true" /><span>Rabatte je Rang und Leistung</span></li>
+            <li><Layers3 size={19} aria-hidden="true" /><span>Eigene Ränge, Aufstiege und Verfallsfristen</span></li>
+            <li><BadgePercent size={19} aria-hidden="true" /><span>Rabatte je Rang und Leistung</span></li>
           </ul>
           {!shopLoginUrl && (
             <aside className="sales-login-status" id="shop-login" aria-labelledby="shop-login-title">
@@ -118,8 +123,8 @@ function Program() {
         </div>
         <div className="sales-rules" aria-label="Beispiel für die Regeln eines Barbershops">
           <div className="sales-rules-head">
-            <span className="sales-rules-icon"><Settings2 size={23} aria-hidden="true" /></span>
-            <div><small>Beispiel · Studio Nord</small><h3>Bonusprogramm</h3></div>
+            <div><small>Beispielprogramm</small><h3>Studio Nord</h3></div>
+            <Scissors size={33} strokeWidth={1.55} aria-hidden="true" />
           </div>
           <div className="sales-rules-table">
             <div className="sales-rule sales-rule-heading"><span>Leistung</span><span>Punkte pro Besuch</span></div>
@@ -137,7 +142,7 @@ function Program() {
 function Questions() {
   return (
     <section className="sales-wrap sales-questions" aria-labelledby="sales-faq-title">
-      <h2 id="sales-faq-title">Gut zu wissen</h2>
+      <h2 id="sales-faq-title">Gut zu wissen.</h2>
       <div>
         {questions.map(({ title, text }) => (
           <details key={title}>
@@ -163,7 +168,7 @@ export function Landing() {
   }, []);
 
   return (
-    <div className="sales-page">
+    <div className="sales-page" style={{ '--sales-pass-art': `url("${import.meta.env.BASE_URL}assets/rangvio-pass.webp")` }}>
       <SalesHeader />
       <main id="main">
         <SalesHero />
