@@ -50,6 +50,7 @@ export async function start({ env = process.env, demo = false, host, port = Numb
   const site = {
     privacyUrl: env.PRIVACY_URL ? httpUrl(env.PRIVACY_URL).href : null,
     imprintUrl: env.IMPRINT_URL ? httpUrl(env.IMPRINT_URL).href : null,
+    pilotContactUrl: env.PILOT_CONTACT_URL ? httpUrl(env.PILOT_CONTACT_URL).href : null,
     demo,
   };
   const dist = resolve(project, 'dist');

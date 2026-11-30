@@ -3,13 +3,17 @@ import QRCode from 'qrcode';
 import { AlertCircle, CheckCircle2, Copy, LoaderCircle, X } from 'lucide-react';
 import { api } from './api.js';
 
-export function Brand({ href = '/' }) {
+export function Brand({ href = import.meta.env.BASE_URL }) {
   return (
     <a className="brand" href={href} aria-label="Rangvio Startseite">
-      <img src="/rangvio.svg" alt="" width="38" height="38" />
+      <img src={`${import.meta.env.BASE_URL}rangvio.svg`} alt="" width="38" height="38" />
       <span>rangvio<span className="brand-point">.</span></span>
     </a>
   );
+}
+
+export function ProductCredit({ design = false }) {
+  return <small className="product-credit">{design ? 'Design und Entwicklung von ' : 'Entwickelt von '}<strong>Vuvu Digitals</strong></small>;
 }
 
 export function Notice({ children, tone = 'error' }) {
@@ -108,7 +112,7 @@ export function Footer() {
   }, []);
   return (
     <footer className="page-footer">
-      <Brand />
+      <div className="footer-identity"><Brand /><ProductCredit /></div>
       <nav aria-label="Rechtliche Hinweise">
         {links.privacyUrl && <a href={links.privacyUrl} rel="noreferrer">Datenschutz</a>}
         {links.imprintUrl && <a href={links.imprintUrl} rel="noreferrer">Impressum</a>}

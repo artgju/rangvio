@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronRight, Gift, LockKeyhole, QrCode,
-  RefreshCw, ScanLine, Smartphone, Sparkles, Store, Tag, Wallet,
+  ArrowLeft, ArrowRight, ChevronRight, LockKeyhole, RefreshCw, Sparkles, Store, Tag,
 } from 'lucide-react';
 import { api, cardHref, formatDate, pointLabel, publicShopPath, segment } from './api.js';
 import { Brand, Button, Chip, CopyField, Field, Footer, Loading, Notice, QrImage } from './ui.jsx';
@@ -15,51 +14,6 @@ function PublicHeader({ back = false, login = true }) {
         {!back && login && <a className="button secondary" href="/app">Für Shops <ArrowRight size={16} /></a>}
       </div>
     </header>
-  );
-}
-
-export function Landing() {
-  return (
-    <>
-      <PublicHeader />
-      <main id="main" className="landing">
-        <div className="hero">
-          <div className="hero-copy">
-            <span className="hero-category"><Store size={16} /> Digitale Treue für Barbershops</span>
-            <h1>Gute Schnitte.<br /><span>Treue Kunden.</span></h1>
-            <p>Eine digitale Kundenkarte für deinen Barbershop. Deine Kunden sammeln Punkte, steigen im Rang auf und sehen ihre Vorteile direkt am Handy.</p>
-            <div className="hero-actions">
-              <a href="/app" className="button primary large">Zum Shop-Login <ArrowRight size={19} /></a>
-              <a href="#ablauf" className="button outline large">So funktioniert’s</a>
-            </div>
-          </div>
-          <div className="hero-art" aria-label="Vorschau einer digitalen Kundenkarte">
-            <span className="hero-orbit orbit-one" /><span className="hero-orbit orbit-two" />
-            <div className="hero-phone">
-              <div className="hero-phone-bar"><span>9:41</span><span className="hero-phone-island" /></div>
-              <div className="hero-phone-body">
-                <div className="wallet-caption"><Wallet size={16} /> Meine Kundenkarte</div>
-                <div className="hero-wallet">
-                  <div className="wallet-top"><span><span className="wallet-mark"><Store size={15} /></span> Studio Nord</span><span className="wallet-tier">Silber</span></div>
-                  <div className="wallet-member">Dein Treuepass</div>
-                  <div className="wallet-progress-head"><span>Punkte bis Gold</span><strong>6 / 10</strong></div>
-                  <div className="wallet-progress"><span style={{ width: '60%' }} /></div>
-                </div>
-                <div className="hero-code"><QrCode size={51} strokeWidth={1.65} /><span>Im Laden vorzeigen</span></div>
-                <span className="hero-phone-foot" />
-              </div>
-            </div>
-            <div className="hero-toast"><span className="success-icon"><Check size={17} /></span><span><strong>3 Punkte gesammelt</strong><small>Für deinen Besuch</small></span></div>
-          </div>
-        </div>
-        <section className="landing-flow" id="ablauf" aria-label="So funktioniert Rangvio">
-          <div className="flow-item"><span className="flow-icon"><Smartphone size={22} /></span><div><h2>Karte holen</h2><p>QR-Code im Shop scannen und registrieren.</p></div></div>
-          <div className="flow-item"><span className="flow-icon"><ScanLine size={22} /></span><div><h2>Punkte sammeln</h2><p>Karte zeigen. Der Barber bucht den Besuch.</p></div></div>
-          <div className="flow-item"><span className="flow-icon"><Gift size={22} /></span><div><h2>Vorteile bekommen</h2><p>Im Rang aufsteigen und Rabatte nutzen.</p></div></div>
-        </section>
-      </main>
-      <Footer />
-    </>
   );
 }
 

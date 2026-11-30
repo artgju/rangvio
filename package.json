@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "vite build --config vite.config.mjs",
+    "build:preview": "vite build --config vite.config.mjs --mode sales-preview",
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "demo": "node --env-file-if-exists=.env server/index.mjs --demo",
     "test": "node --test"

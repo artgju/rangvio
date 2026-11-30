@@ -98,6 +98,7 @@ test('Google Wallet creates the approved shop card, signs a restricted save link
   assert.equal(object.barcode.value, card.qrCode);
   assert.equal(object.loyaltyPoints.balance.string, '3,5');
   assert.equal(object.textModulesData[1].body, 'Bart: 12,5 %');
+  assert.equal(object.textModulesData.find(({ id }) => id === 'product-credit').body, 'Vuvu Digitals');
   assert.ok(!JSON.stringify(object).includes(card.token));
   assert.ok(!JSON.stringify(object).includes(card.name));
   state = { ...state, active: false, revision: 3 };
@@ -160,6 +161,7 @@ test('Apple Wallet signs a pass without customer data and handles update registr
     assert.equal(pass.barcodes[0].message, card.qrCode);
     assert.equal(pass.storeCard.secondaryFields[1].value, card.points);
     assert.equal(pass.storeCard.backFields[0].value, 'Bart: 12,5 %');
+    assert.equal(pass.storeCard.backFields.find(({ key }) => key === 'product-credit').value, 'Vuvu Digitals');
     assert.ok(!JSON.stringify(pass).includes(card.token));
     assert.ok(!JSON.stringify(pass).includes(card.name));
     assert.ok(JSON.parse(bundle['manifest.json'])['icon.png']);

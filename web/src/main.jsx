@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { LogOut } from 'lucide-react';
 import { api } from './api.js';
 import { Brand, Button, Chip, Footer, Loading, Notice } from './ui.jsx';
-import { CustomerCard, Landing, Login, Registration } from './public.jsx';
+import { CustomerCard, Login, Registration } from './public.jsx';
+import { Landing } from './landing.jsx';
 import { Management } from './admin.jsx';
 import { Barber } from './barber.jsx';
 import './style.css';
@@ -85,6 +86,8 @@ function NotFound() {
 }
 
 function Route() {
+  if (import.meta.env.MODE === 'sales-preview') return <Landing />;
+
   try {
     const [section, key, ...rest] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     if (!section) return <Landing />;

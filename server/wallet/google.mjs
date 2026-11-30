@@ -109,10 +109,11 @@ export function createGoogle({ issuerId, serviceAccount, origin, fetcher = fetch
   }
 
   function objectData(card) {
+    const credit = { id: 'product-credit', header: 'Entwickelt von', body: 'Vuvu Digitals' };
     if (!card.active) {
       return {
         state: 'INACTIVE',
-        textModulesData: [{ id: 'card-status', header: 'Status', body: 'Diese Karte ist nicht aktiv.' }],
+        textModulesData: [{ id: 'card-status', header: 'Status', body: 'Diese Karte ist nicht aktiv.' }, credit],
       };
     }
     const format = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -127,7 +128,7 @@ export function createGoogle({ issuerId, serviceAccount, origin, fetcher = fetch
       state: 'ACTIVE',
       barcode: { type: 'QR_CODE', value: card.qrCode, alternateText: card.qrCode },
       loyaltyPoints: { label: 'Punkte', balance: { string: format.format(card.points) } },
-      textModulesData: details,
+      textModulesData: [...details, credit],
     };
   }
 

@@ -1,8 +1,28 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
-  root: 'web',
-  esbuild: { jsx: 'automatic' },
-  build: { outDir: '../dist', emptyOutDir: true },
-  server: { host: '127.0.0.1', proxy: { '/api': 'http://127.0.0.1:4173' } },
+const previewAssets = [
+  'rangvio.svg',
+  'assets/rangvio-shop-urban.webp',
+];
+
+const copyPreviewAssets = {
+  name: 'rangvio-preview-assets',
+  generateBundle() {
+    for (const fileName of previewAssets) {
+      const source = new URL(`./web/public/${fileName}`, import.meta.url);
+      this.emitFile({ type: 'asset', fileName, source: readFileSync(source) });
+    }
+  },
+};
+
+export default defineConfig(({ mode }) => {
+  const preview = mode === 'sales-preview';
+  return {
+    root: 'web',
+    ...(preview && { publicDir: false, plugins: [copyPreviewAssets] }),
+    esbuild: { jsx: 'automatic' },
+    build: { outDir: preview ? '../dist-preview' : '../dist', emptyOutDir: true },
+    server: { host: '127.0.0.1', proxy: { '/api': 'http://127.0.0.1:4173' } },
+  };
 });

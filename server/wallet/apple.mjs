@@ -66,6 +66,7 @@ export function createApple({ passType, team, cert, key, wwdr, passphrase, secre
     } else {
       pass.secondaryFields.push({ key: 'state', label: 'STATUS', value: 'Karte nicht aktiv' });
     }
+    pass.backFields.push({ key: 'product-credit', label: 'Entwickelt von', value: 'Vuvu Digitals' });
     return pass.getAsBuffer();
   }
 
