@@ -3,14 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { openDatabase } from './db.mjs';
 import { createCard, createCustomer, createShop, createStaff, audit } from './model.mjs';
+import { createOperations } from './operations.mjs';
 import { customerPrivacy } from './privacy.mjs';
+import { viewShop } from './rules.mjs';
 import { createWalletState } from './wallet-state.mjs';
 
 test('Datenschutzvorgang betrifft genau den gewählten Kunden und erhält Buchungen ohne Zugangsdaten', async (t) => {
   const db = await openDatabase({ dataDir: 'memory://' });
   t.after(() => db.close());
   const now = new Date('2026-11-30T10:00:00Z');
-  const first = await createShop(db, { slug: 'studio-nord', name: 'Studio Nord', tier: 'standard', active: true, selfManage: false });
+  const first = await createShop(db, { slug: 'studio-nord', name: 'Studio Nord', tier: 'premium', active: true, selfManage: false });
   const other = await createShop(db, { slug: 'studio-sued', name: 'Studio Süd', tier: 'standard', active: true, selfManage: false });
   const staff = await createStaff(db, { email: 'muster@rangvio.test', hash: 'test-only', role: 'barber', shopId: first.id });
   const input = { shop: first.slug, name: 'Test Person', street: 'Musterstraße 4' };
@@ -47,4 +49,13 @@ test('Datenschutzvorgang betrifft genau den gewählten Kunden und erhält Buchun
   assert.deepEqual(retained, { points: 300, qr_code: '' });
   const event = await db.one("SELECT customer_id, staff_id FROM audit_events WHERE event = 'customer.anonymized'");
   assert.deepEqual(event, { customer_id: null, staff_id: null });
+  const admin = await createStaff(db, { email: 'admin@rangvio.test', hash: 'test-only', role: 'admin' });
+  const original = viewShop(first);
+  const operations = createOperations(db, { clock: () => now, demo: false });
+  await operations.program(admin, first.id, { ...original, ranks: original.ranks.slice(1) });
+  const revokedPass = await wallet.walletCard(card.token);
+  assert.equal(revokedPass.active, false);
+  assert.equal(revokedPass.rank.name, original.ranks[1].name);
+  assert.equal((await wallet.walletCandidates())[0].active, false);
+  assert.equal((await wallet.walletCard(otherCard.token)).rank.name, 'Member');
 });

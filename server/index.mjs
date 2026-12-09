@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createCore } from './core/index.mjs';
 import { createWallet } from './wallet/index.mjs';
@@ -10,6 +11,7 @@ const contentTypes = {
   '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4',
 };
 
 function httpUrl(value, httpsRequired = true) {
@@ -24,6 +26,44 @@ function httpUrl(value, httpsRequired = true) {
 function sendJson(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
+}
+
+async function sendVideo(req, res, path, cacheControl) {
+  const file = await open(path, 'r').catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!file) return sendJson(res, 404, { error: 'Datei nicht gefunden.' });
+  try {
+    const { size } = await file.stat();
+    const range = req.method === 'GET' && !req.headers['if-range']
+      && /^bytes=(\d*)-(\d*)$/i.exec(req.headers.range ?? '');
+    const headers = { 'Content-Type': contentTypes['.mp4'], 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes' };
+    let start = 0;
+    let end = size - 1;
+    let status = 200;
+    if (range && (range[1] || range[2])) {
+      if (range[1]) {
+        start = Number(range[1]);
+        if (range[2]) end = Math.min(end, Number(range[2]));
+      } else {
+        start = Math.max(0, size - Number(range[2]));
+      }
+      if (start > end) {
+        res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}`, 'Content-Length': 0 });
+        return res.end();
+      }
+      status = 206;
+      headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    }
+    res.writeHead(status, { ...headers, 'Content-Length': end - start + 1 });
+    if (req.method === 'HEAD' || !size) return res.end();
+    await pipeline(file.createReadStream({ start, end }), res);
+  } catch (error) {
+    if (!req.aborted && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+  } finally {
+    await file.close();
+  }
 }
 
 function setHeaders(res) {
@@ -109,12 +149,15 @@ export async function start({ env = process.env, demo = false, host, port = Numb
       if (read && (/^\/assets\/(?:type\/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(pathname) || /^\/(?:favicon|rangvio)\.(?:ico|svg|png)$/.test(pathname))) {
         const type = contentTypes[extname(pathname)];
         if (!type) return sendJson(res, 404, { error: 'Datei nicht gefunden.' });
-        const file = await readFile(resolve(dist, pathname.slice(1))).catch((error) => {
+        const path = resolve(dist, pathname.slice(1));
+        const cacheControl = /-[\w-]{8,}\.(?:js|css)$/.test(pathname) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate';
+        if (type === contentTypes['.mp4']) return await sendVideo(req, res, path, cacheControl);
+        const file = await readFile(path).catch((error) => {
           if (error.code === 'ENOENT') return null;
           throw error;
         });
         if (!file) return sendJson(res, 404, { error: 'Datei nicht gefunden.' });
-        res.setHeader('Cache-Control', /-[\w-]{8,}\.(?:js|css)$/.test(pathname) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate');
+        res.setHeader('Cache-Control', cacheControl);
         res.writeHead(200, { 'Content-Type': type });
         return res.end(req.method === 'HEAD' ? undefined : file);
       }

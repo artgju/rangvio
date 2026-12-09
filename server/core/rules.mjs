@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export class ApiError extends Error {
   constructor(status, message, code) {
@@ -66,6 +66,8 @@ function expiryDays(value) {
 }
 
 export function validateProgram(input, previous) {
+  const revision = programRevision(previous);
+  if (input.programRevision !== undefined && input.programRevision !== revision) programConflict();
   if (
     !Array.isArray(input.services) || !input.services.length || input.services.length > 40 ||
     !Array.isArray(input.ranks) || !input.ranks.length || input.ranks.length > 12
@@ -84,15 +86,19 @@ export function validateProgram(input, previous) {
   unique(services, (service) => normalized(service.name), 'Eine Leistung ist doppelt vorhanden.');
 
   const serviceIds = new Set(services.map((service) => service.id));
+  const removedServices = new Set(previous.services.map((service) => service.id).filter((id) => !serviceIds.has(id)));
   const ranks = input.ranks.map((entry, index) => {
     const rank = record(entry);
     const top = index === input.ranks.length - 1;
     const threshold = top ? null : units(rank.pointsRequired, 100_000, 'Für den Aufstieg sind positive Punkte mit bis zu zwei Nachkommastellen nötig.');
     if (threshold === 0) invalid('Für den Aufstieg sind positive Punkte nötig.');
-    const discounts = Object.fromEntries(Object.entries(record(rank.discounts ?? {})).map(([id, percent]) => {
+    const discounts = {};
+    for (const [id, percent] of Object.entries(record(rank.discounts ?? {}))) {
+      if (removedServices.has(id)) continue;
       if (!serviceIds.has(id)) invalid('Ein Rabatt verweist auf eine unbekannte Leistung.');
-      return [id, units(percent, 100, 'Ein Rabatt muss zwischen 0 und 100 Prozent liegen und darf bis zu zwei Nachkommastellen haben.')];
-    }));
+      const value = units(percent, 100, 'Ein Rabatt muss zwischen 0 und 100 Prozent liegen und darf bis zu zwei Nachkommastellen haben.');
+      if (value > 0) discounts[id] = value;
+    }
     return {
       id: itemId(rank.id),
       name: label(rank.name, 'Gib jedem Rang einen Namen.', 60),
@@ -104,13 +110,26 @@ export function validateProgram(input, previous) {
   unique(ranks, (rank) => rank.id, 'Die Rangkennungen müssen eindeutig sein.');
   unique(ranks, (rank) => normalized(rank.name), 'Ein Rang ist doppelt vorhanden.');
 
-  if (previous.services.some((service) => !serviceIds.has(service.id))) {
-    invalid('Bestehende Leistungen kannst du deaktivieren. Ihre Buchungen bleiben dadurch nachvollziehbar.');
-  }
-  if (previous.ranks.some((rank, index) => ranks[index]?.id !== rank.id)) {
+  const nextRanks = new Map(ranks.map((rank) => [rank.id, rank]));
+  const retained = previous.ranks.filter((rank) => nextRanks.has(rank.id));
+  if (retained.some((rank, index) => ranks[index].id !== rank.id)) {
     invalid('Bestehende Ränge behalten ihre Reihenfolge. Weitere Ränge kannst du am Ende ergänzen.');
   }
+  if (input.programRevision === undefined) {
+    const discountRemoved = retained.some((rank) => Object.entries(rank.discounts).some(
+      ([id, percent]) => percent > 0 && !Object.hasOwn(nextRanks.get(rank.id).discounts, id),
+    ));
+    if (removedServices.size || retained.length !== previous.ranks.length || discountRemoved) programConflict();
+  }
   return { services, ranks };
+}
+
+function programRevision(program) {
+  return createHash('sha256').update(JSON.stringify(program)).digest('hex');
+}
+
+function programConflict() {
+  throw new ApiError(409, 'Lade den aktuellen Stand des Bonusprogramms und prüfe deine Änderungen erneut.', 'program_conflict');
 }
 
 export function viewRank(rank) {
@@ -135,6 +154,7 @@ export function viewShop(shop) {
     tier: shop.tier,
     active: shop.active,
     selfManage: shop.self_manage,
+    programRevision: programRevision(shop.program),
     services: viewServices(shop.program.services),
     ranks: shop.program.ranks.map(viewRank),
   };

@@ -33,6 +33,7 @@ Registriere einen Kunden über `/s/barbershop-a`, öffne die Karte und buche im 
 - Standardshops starten mit einer festen Vorlage. Bei Premium kann der Plattformadmin das Programm je Shop pflegen und die Bearbeitung für den Inhaber dieses Shops freigeben.
 - Beim Wechsel von Premium zu Standard bleiben die vorhandenen Regeln bestehen. Sie können erst nach einem erneuten Wechsel zu Premium geändert werden.
 - Rabattregeln gelten für Rang und Dienstleistung. Das Kassenpersonal sieht den zutreffenden Rabatt und berücksichtigt ihn bei der Abrechnung.
+- Im Bonusprogramm kannst du einzelne Rabatte, Dienstleistungen und Ränge löschen. Beim Entfernen einer Dienstleistung entfallen ihre Rabatte in allen Rängen. Für einen gespeicherten Rang wählst du einen Ersatzrang. Mit „Programm speichern“ wechseln die betroffenen Karten in diesen Rang und starten dort mit null Punkten und einer neuen Rangfrist. Frühere Buchungen bleiben erhalten. Pro Shop bleiben mindestens ein Rang und eine Dienstleistung bestehen.
 - Ein Aufstieg setzt den Fortschritt im neuen Rang auf null. Aktuelle Umsetzung: Überschüssige Punkte werden verworfen. Die Verfallsfrist beginnt mit dem Eintritt in den Rang. Bei Ablauf fällt der Kunde eine Stufe zurück und der Fortschritt beginnt erneut bei null. Diese Punkte sind für den Piloten fachlich zu bestätigen.
 - Kartentausch nach Ausweisabgleich vor Ort: Das Shopteam bestätigt, dass Name und Straße übereinstimmen. Rang und Punkte bleiben erhalten, der bisherige QR-Code und Kartenlink werden ungültig. Rangvio erfasst keine Ausweiskopie.
 

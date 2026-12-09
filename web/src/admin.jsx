@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight, Check, CirclePlus, ExternalLink, LayoutGrid, Plus, Printer, QrCode,
-  ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, UsersRound,
+  ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, Trash2, UsersRound, X,
 } from 'lucide-react';
 import { api, registrationHref, registrationUrl, requestId, segment, shopPath } from './api.js';
 import { Button, Chip, CopyField, DemoCardLink, Dialog, Field, Loading, Notice, QrImage, Toggle } from './ui.jsx';
@@ -178,6 +178,9 @@ function usePageUnsaved(dirty) {
 function ProgramEditor({ shop, editable, onChange, onDirty }) {
   const [services, setServices] = useState(shop.services);
   const [ranks, setRanks] = useState(shop.ranks);
+  const [rankReplacements, setRankReplacements] = useState({});
+  const [removal, setRemoval] = useState(null);
+  const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -198,8 +201,85 @@ function ProgramEditor({ shop, editable, onChange, onDirty }) {
       { id: requestId(), name: '', pointsRequired: null, expiryDays: null, discounts: {} },
     ]);
   }
+  function changeDiscount(rankId, serviceId, value) {
+    changeRank(rankId, (rank) => {
+      const discounts = { ...rank.discounts };
+      if (value === '') delete discounts[serviceId];
+      else discounts[serviceId] = value;
+      return { ...rank, discounts };
+    });
+  }
+  function requestRemoval(kind, item, index) {
+    const isRank = kind === 'rank';
+    const needsReplacement = isRank && (
+      shop.ranks.some((rank) => rank.id === item.id) || Object.values(rankReplacements).includes(item.id)
+    );
+    setRemoval({
+      kind, id: item.id, name: item.name.trim() || (isRank ? 'Neuer Rang' : 'Neue Leistung'),
+      replacement: needsReplacement ? (ranks[index - 1] ?? ranks[index + 1]).id : '',
+    });
+  }
+  function removeEntry() {
+    const { kind, id, replacement } = removal;
+    const isRank = kind === 'rank';
+    const items = isRank ? ranks : services;
+    const index = items.findIndex((item) => item.id === id);
+    const remaining = items.filter((item) => item.id !== id);
+    if (!editable || index < 0 || !remaining.length) return;
+    if (isRank) {
+      if (replacement) {
+        const mappings = { ...rankReplacements };
+        for (const [source, target] of Object.entries(mappings)) {
+          if (target === id) mappings[source] = replacement;
+        }
+        if (shop.ranks.some((rank) => rank.id === id)) mappings[id] = replacement;
+        setRankReplacements(mappings);
+      }
+      setRanks(remaining.map((rank, position) => ({
+        ...rank,
+        pointsRequired: position === remaining.length - 1 ? null : rank.pointsRequired,
+        expiryDays: position === 0 ? null : rank.expiryDays,
+      })));
+    } else {
+      setServices(remaining);
+      setRanks(ranks.map((rank) => {
+        const discounts = { ...rank.discounts };
+        delete discounts[id];
+        return { ...rank, discounts };
+      }));
+    }
+    setRemoval(null);
+    setSaved(false);
+    const next = remaining[Math.min(index, remaining.length - 1)];
+    const focusId = remaining.length > 1 ? `program-remove-${kind}-${next.id}` : `program-add-${kind}`;
+    requestAnimationFrame(() => document.getElementById(focusId)?.focus());
+  }
+  function resetDraft(program) {
+    setServices(program.services);
+    setRanks(program.ranks);
+    setRankReplacements({});
+    setRemoval(null);
+    setConflict(false);
+    setError('');
+    setSaved(false);
+  }
+  async function reloadProgram() {
+    setBusy(true);
+    try {
+      const { shops } = await api('/shops');
+      const current = shops.find((entry) => entry.id === shop.id);
+      if (!current) throw new Error('Der Shop ist für diesen Zugang nicht mehr verfügbar.');
+      onChange(current);
+      resetDraft(current);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save(event) {
     event.preventDefault();
+    if (!editable || busy || conflict || removal) return;
     setBusy(true);
     setSaved(false);
     setError('');
@@ -207,6 +287,8 @@ function ProgramEditor({ shop, editable, onChange, onDirty }) {
       const { shop: updated } = await api(shopPath(shop.id) + '/program', {
         method: 'PUT',
         body: {
+          programRevision: shop.programRevision,
+          rankReplacements,
           services: services.map((service) => ({ ...service, points: Number(service.points) })),
           ranks: ranks.map((rank, index) => ({
             ...rank,
@@ -217,16 +299,17 @@ function ProgramEditor({ shop, editable, onChange, onDirty }) {
         },
       });
       onChange(updated);
-      setServices(updated.services);
-      setRanks(updated.ranks);
+      resetDraft(updated);
       setSaved(true);
     } catch (err) {
       setError(err.message);
+      if (err.status === 409) setConflict(true);
     } finally {
       setBusy(false);
     }
   }
   return (
+    <>
     <form className="stack program-form" onSubmit={save}>
       {!editable && <Notice tone="info">{shop.tier === 'premium' ? 'Dein Bonusprogramm ist hier zur Ansicht geöffnet.' : 'Dieser Shop nutzt ein Standardprogramm. Anpassungen sind mit Premium möglich.'}</Notice>}
       <fieldset className="program-fields stack" disabled={!editable || busy}>
@@ -238,39 +321,69 @@ function ProgramEditor({ shop, editable, onChange, onDirty }) {
                 <Field label={'Dienstleistung ' + (index + 1)}><input value={service.name} onChange={(event) => changeService(service.id, { name: event.target.value })} required maxLength={80} /></Field>
                 <Field label="Punkte"><input type="number" min="0" max="100000" step="0.01" value={service.points} onChange={(event) => changeService(service.id, { points: event.target.value })} required /></Field>
                 <label className="service-active"><input type="checkbox" checked={service.active} onChange={(event) => changeService(service.id, { active: event.target.checked })} />Aktiv</label>
+                {editable && <Button id={'program-remove-service-' + service.id} variant="subtle" className="rule-delete" disabled={services.length === 1} aria-label={`Dienstleistung ${service.name || index + 1} löschen`} onClick={() => requestRemoval('service', service, index)}><Trash2 size={16} aria-hidden="true" />Löschen</Button>}
               </div>
             ))}
           </div>
-          {editable && <Button variant="outline" disabled={services.length >= 40} onClick={() => { setSaved(false); setServices([...services, { id: requestId(), name: '', points: 1, active: true }]); }}><CirclePlus size={17} />Dienstleistung hinzufügen</Button>}
+          {editable && services.length === 1 && <p className="fine">Eine Dienstleistung muss im Programm bleiben.</p>}
+          {editable && <Button id="program-add-service" variant="outline" disabled={services.length >= 40} onClick={() => { setSaved(false); setServices([...services, { id: requestId(), name: '', points: 1, active: true }]); }}><CirclePlus size={17} />Dienstleistung hinzufügen</Button>}
         </section>
         <section className="panel">
           <div className="panel-heading"><span className="section-icon"><Settings2 size={21} /></span><div><h2>Ränge und Vergünstigungen</h2><p>Beim Aufstieg beginnen die Punkte bei null. Läuft der Rang ab, fällt der Kunde eine Stufe zurück.</p></div></div>
           <div className="rank-rules">
             {ranks.map((rank, index) => (
               <section className="rank-rule" key={rank.id} aria-label={rank.name || 'Neuer Rang'}>
-                <h3><span className="rank-count">{index + 1}</span>{rank.name || 'Neuer Rang'}</h3>
+                <div className="rank-rule-heading">
+                  <h3><span className="rank-count">{index + 1}</span>{rank.name || 'Neuer Rang'}</h3>
+                  {editable && <Button id={'program-remove-rank-' + rank.id} variant="subtle" className="rule-delete" disabled={ranks.length === 1} aria-label={`Rang ${rank.name || index + 1} löschen`} onClick={() => requestRemoval('rank', rank, index)}><Trash2 size={16} aria-hidden="true" />Löschen</Button>}
+                </div>
                 <div className="rank-fields">
                   <Field label="Rangname"><input value={rank.name} onChange={(event) => changeRank(rank.id, (item) => ({ ...item, name: event.target.value }))} minLength={2} maxLength={60} required /></Field>
                   {index < ranks.length - 1 && <Field label="Punkte zum nächsten Rang"><input type="number" min="0.01" max="100000" step="0.01" value={rank.pointsRequired ?? ''} onChange={(event) => changeRank(rank.id, (item) => ({ ...item, pointsRequired: event.target.value }))} required /></Field>}
                   {index > 0 && <Field label="Gültigkeit in Tagen" hint="Leer lassen für unbegrenzt."><input type="number" min="1" max="3650" step="1" value={rank.expiryDays ?? ''} onChange={(event) => changeRank(rank.id, (item) => ({ ...item, expiryDays: event.target.value }))} /></Field>}
                 </div>
                 <div className="discounts"><strong>Rabatt je Leistung</strong><div className="discount-grid">
-                  {services.filter((service) => service.active).map((service) => (
-                    <Field label={(service.name || 'Neue Leistung') + ' (%)'} key={service.id}>
-                      <input type="number" min="0" max="100" step="0.01" value={rank.discounts[service.id] ?? ''} placeholder="0" onChange={(event) => changeRank(rank.id, (item) => ({ ...item, discounts: { ...item.discounts, [service.id]: event.target.value } }))} />
-                    </Field>
+                  {services.filter((service) => service.active || Object.hasOwn(rank.discounts, service.id)).map((service) => (
+                    <div className="discount-rule" key={service.id}>
+                      <Field label={`${service.name || 'Neue Leistung'}${service.active ? '' : ' (inaktiv)'} (%)`}>
+                        <input id={`discount-${rank.id}-${service.id}`} type="number" min="0" max="100" step="0.01" value={rank.discounts[service.id] ?? ''} placeholder="0" onChange={(event) => changeDiscount(rank.id, service.id, event.target.value)} />
+                      </Field>
+                      {editable && Object.hasOwn(rank.discounts, service.id) && <Button variant="subtle" className="discount-clear" aria-label={`Rabatt für ${service.name || 'neue Leistung'} im Rang ${rank.name || 'Neuer Rang'} löschen`} title="Rabatt löschen" onClick={() => {
+                        document.getElementById(`discount-${rank.id}-${service.id}`)?.focus();
+                        changeDiscount(rank.id, service.id, '');
+                      }}><X size={16} aria-hidden="true" /></Button>}
+                    </div>
                   ))}
                 </div></div>
               </section>
             ))}
           </div>
-          {editable && <Button variant="outline" disabled={ranks.length >= 12} onClick={addRank}><CirclePlus size={17} />Rang hinzufügen</Button>}
+          {editable && ranks.length === 1 && <p className="fine">Ein Rang muss im Programm bleiben.</p>}
+          {editable && <Button id="program-add-rank" variant="outline" disabled={ranks.length >= 12} onClick={addRank}><CirclePlus size={17} />Rang hinzufügen</Button>}
         </section>
       </fieldset>
       {editable && <div className="panel save-panel"><Notice>{error}</Notice>{saved && <Notice tone="success">Bonusprogramm gespeichert.</Notice>}
-        <div className="panel-actions"><span className="fine">{changed ? 'Ungespeicherte Änderungen' : 'Änderungen gelten für diesen Shop.'}</span><Button type="submit" busy={busy} disabled={!changed}><Check size={18} />Programm speichern</Button></div>
+        <div className="panel-actions"><span className="fine" role="status">{changed ? 'Ungespeicherte Änderungen' : 'Änderungen gelten für diesen Shop.'}</span>
+          <div className="program-save-actions">
+            {conflict ? <Button variant="outline" busy={busy} onClick={reloadProgram}>Entwurf verwerfen und neu laden</Button>
+              : changed && <Button variant="outline" disabled={busy} onClick={() => resetDraft(shop)}>Änderungen verwerfen</Button>}
+            <Button type="submit" busy={busy && !conflict} disabled={!changed || busy || conflict}><Check size={18} />Programm speichern</Button>
+          </div>
+        </div>
       </div>}
     </form>
+    {removal && editable && <Dialog title={removal.kind === 'rank' ? 'Rang löschen?' : 'Dienstleistung löschen?'} onClose={() => setRemoval(null)}>
+      <p><strong>{removal.name}</strong> wird beim Speichern aus dem Bonusprogramm entfernt.</p>
+      {removal.replacement && <>
+        <Field label="Ersatzrang für bestehende Karten"><select value={removal.replacement} onChange={(event) => setRemoval({ ...removal, replacement: event.target.value })}>
+          {ranks.map((rank, index) => rank.id !== removal.id && <option key={rank.id} value={rank.id}>{rank.name || `Rang ${index + 1}`}</option>)}
+        </select></Field>
+        <p className="rank-transfer-info">Betroffene Karten wechseln in diesen Rang und starten dort mit null Punkten. Die Ranglaufzeit beginnt mit dem Speichern neu.</p>
+      </>}
+      {removal.kind === 'service' && <p>Damit entfallen auch die Rabatte auf diese Leistung. Frühere Buchungen bleiben erhalten.</p>}
+      <div className="dialog-actions"><Button variant="outline" onClick={() => setRemoval(null)}>Abbrechen</Button><Button variant="danger" onClick={removeEntry}>Aus Programm entfernen</Button></div>
+    </Dialog>}
+    </>
   );
 }
 

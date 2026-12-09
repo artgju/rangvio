@@ -3,7 +3,7 @@ import {
   advanceRank, audit, bumpAll, bumpShop, createCard, createCustomer, createShop, createStaff, currentCard,
   customerByQr, platformActive, refreshRank, refreshShopRanks, requireShop, verifyActive, viewCard,
 } from './model.mjs';
-import { ApiError, boolean, invalid, label, normalized, validateProgram, viewShop } from './rules.mjs';
+import { ApiError, boolean, invalid, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
 
 const own = (value, key) => Object.hasOwn(value, key);
 
@@ -112,8 +112,27 @@ export function createOperations(db, { clock, demo }) {
         if (before.tier !== 'premium') denied();
         if (user.role !== 'admin' && (user.role !== 'owner' || !before.self_manage || !before.active || !enabled)) denied();
         const program = validateProgram(input, before.program);
-        const shop = await tx.one('UPDATE shops SET program = $2 WHERE id = $1 RETURNING *', [id, JSON.stringify(program)]);
+        const remaining = new Set(program.ranks.map((rank) => rank.id));
+        const removed = before.program.ranks.filter((rank) => !remaining.has(rank.id));
+        const replacements = new Map(Object.entries(record(input.rankReplacements ?? {})));
+        for (const [from, to] of replacements) {
+          if (!removed.some((rank) => rank.id === from) || !remaining.has(to)) {
+            invalid('Der Ersatzrang muss im verbleibenden Bonusprogramm enthalten sein.');
+          }
+        }
         const now = clock();
+        if (removed.length) await refreshShopRanks(tx, before, now);
+        for (const rank of removed) {
+          const target = replacements.get(rank.id);
+          if (!target && await tx.one('SELECT id FROM customers WHERE shop_id = $1 AND rank_id = $2 AND anonymized_at IS NULL LIMIT 1', [id, rank.id])) {
+            throw new ApiError(409, `Wähle für Kunden mit Rang „${rank.name}“ einen Ersatzrang.`, 'rank_replacement_required');
+          }
+          await tx.rows(
+            'UPDATE customers SET rank_id = $3, points = 0, entered_rank_at = $4, expiry_at = NULL WHERE shop_id = $1 AND rank_id = $2',
+            [id, rank.id, target ?? program.ranks[0].id, now.toISOString()],
+          );
+        }
+        const shop = await tx.one('UPDATE shops SET program = $2 WHERE id = $1 RETURNING *', [id, JSON.stringify(program)]);
         await refreshShopRanks(tx, shop, now);
         await bumpShop(tx, id, now);
         await audit(tx, { shopId: id, userId: user.id, event: 'program.updated', now });

@@ -34,6 +34,39 @@ test('Rangvio serves the browser app and the full shop and card workflow', async
   assert.match(html, /Rangvio/);
   const bundle = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
   assert.equal((await fetch(base + bundle)).status, 200);
+  await t.test('Hero video supports playback probes, seeking, and partial downloads', async () => {
+    const url = `${base}/assets/rangvio-hero-motion.mp4`;
+    const full = await fetch(url);
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get('content-type'), 'video/mp4');
+    assert.equal(full.headers.get('accept-ranges'), 'bytes');
+    assert.equal(full.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+    const bytes = Buffer.from(await full.arrayBuffer());
+    const size = bytes.length;
+    assert.equal(bytes.toString('ascii', 4, 8), 'ftyp');
+    assert.equal(full.headers.get('content-length'), String(size));
+    const head = await fetch(url, { method: 'HEAD', headers: { range: 'bytes=0-1' } });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-length'), String(size));
+    assert.equal(await head.text(), '');
+    for (const [range, start, end] of [
+      ['bytes=0-1', 0, 1],
+      [`bytes=${size - 9}-`, size - 9, size - 1],
+      ['bytes=-23', size - 23, size - 1],
+      [`bytes=${size - 2}-${size + 10}`, size - 2, size - 1],
+    ]) {
+      const partial = await fetch(url, { headers: { range } });
+      assert.equal(partial.status, 206);
+      assert.equal(partial.headers.get('content-range'), `bytes ${start}-${end}/${size}`);
+      assert.equal(partial.headers.get('content-length'), String(end - start + 1));
+      assert.deepEqual(Buffer.from(await partial.arrayBuffer()), bytes.subarray(start, end + 1));
+    }
+    const unsatisfiable = await fetch(url, { headers: { range: `bytes=${size}-` } });
+    assert.equal(unsatisfiable.status, 416);
+    assert.equal(unsatisfiable.headers.get('content-range'), `bytes */${size}`);
+    assert.equal(await unsatisfiable.text(), '');
+    assert.equal((await fetch(`${base}/assets/missing-video.mp4`)).status, 404);
+  });
   assert.deepEqual((await json('/healthz')).payload, { ok: true });
   await json('/api/shops', { expected: 401 });
   const { demoAccounts: originalAccounts } = (await json('/api/session')).payload;

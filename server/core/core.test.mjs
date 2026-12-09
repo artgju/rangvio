@@ -184,6 +184,60 @@ async function exercise(t, databaseUrl) {
   assert.equal(expired.rank.name, 'Member');
   assert.equal(expired.points, 0);
   assert.equal(expired.expiryAt, null);
+
+  const secondId = { name: 'Weitere Person', street: 'Musterweg 43' };
+  const second = (await visitor('/api/public/shops/studio-nord/register', 'POST', secondId, { expected: 201 })).card;
+  const firstVisit = { qrCode: replacement.qrCode, serviceIds: ['haircut', 'beard'], requestId: randomUUID() };
+  await barber('/api/session/login', 'POST', { email: barberEmail, password: newPassword });
+  await barber(`${a}/visits`, 'POST', firstVisit);
+  time += 60 * 60_000;
+  await barber(`${a}/visits`, 'POST', { ...firstVisit, qrCode: second.qrCode, requestId: randomUUID() });
+  const oldVisit = { qrCode: second.qrCode, serviceIds: ['wash'], requestId: randomUUID() };
+  const originalReceipt = (await barber(`${a}/visits`, 'POST', oldVisit)).booking;
+  time += 23 * 60 * 60_000 + 1;
+  await admin('/api/session/login', 'POST', { email: adminEmail, password });
+  await owner('/api/session/login', 'POST', { email: ownerEmail, password });
+  await barber('/api/session/login', 'POST', { email: barberEmail, password: newPassword });
+
+  const current = (await owner('/api/shops')).shops[0];
+  const changes = {
+    programRevision: current.programRevision,
+    services: current.services.filter((item) => item.id !== 'wash'),
+    ranks: current.ranks.filter((rank) => rank.id !== 'bronze'),
+  };
+  const silver = changes.ranks.find((rank) => rank.id === 'silver');
+  delete silver.discounts.beard;
+  silver.discounts.wash = 25;
+  assert.equal((await admin(`${a}/program`, 'PUT', { ...changes, programRevision: undefined }, { expected: 409 })).code, 'program_conflict');
+  assert.equal((await owner(`${a}/program`, 'PUT', changes, { expected: 409 })).code, 'rank_replacement_required');
+  const invalidMapping = { ...changes, rankReplacements: { bronze: 'unknown' } };
+  await owner(`${a}/program`, 'PUT', invalidMapping, { expected: 400 });
+  assert.equal((await owner('/api/shops')).shops[0].programRevision, current.programRevision);
+  assert.equal((await visitor(`/api/public/cards/${second.token}`)).card.points, 0.5);
+
+  await core.walletIssued(second.token, 'google');
+  const originalPass = await core.walletCard(second.token);
+  await core.walletSynced(second.token, originalPass.revision, 'google');
+  const deletion = { ...changes, rankReplacements: { bronze: 'silver' } };
+  const saved = (await owner(`${a}/program`, 'PUT', deletion)).shop;
+  assert.notEqual(saved.programRevision, current.programRevision);
+  assert.deepEqual(saved.ranks.map((rank) => rank.id), ['member', 'silver', 'gold']);
+  assert.deepEqual(saved.services.map((service) => service.id), ['haircut', 'beard']);
+  assert.deepEqual(saved.ranks[1].discounts, { haircut: 10 });
+  const migrated = (await visitor(`/api/public/cards/${second.token}`)).card;
+  assert.equal(migrated.qrCode, second.qrCode);
+  assert.equal(migrated.rank.id, 'silver');
+  assert.equal(migrated.points, 0);
+  assert.equal(migrated.expiryAt, new Date(time + 180 * 86_400_000).toISOString());
+  assert.equal((await visitor(`/api/public/cards/${replacement.token}`)).card.rank.id, 'member');
+  assert.deepEqual((await visitor(`/api/public/cards/${otherCard.token}`)).card.services, otherCard.services);
+  assert.ok((await core.walletCandidates(['google'])).some((entry) => entry.token === second.token && entry.rank.name === 'Silber'));
+  assert.deepEqual((await barber(`${a}/visits`, 'POST', oldVisit)).booking, originalReceipt);
+  await barber(`${a}/visits`, 'POST', { ...oldVisit, requestId: randomUUID() }, { expected: 409 });
+  assert.equal((await admin(`${a}/program`, 'PUT', current, { expected: 409 })).code, 'program_conflict');
+  assert.equal((await owner(`${a}/program`, 'PUT', deletion, { expected: 409 })).code, 'program_conflict');
+  await owner(`${a}/program`, 'PUT', { ...saved, services: [] }, { expected: 400 });
+  await owner(`${a}/program`, 'PUT', { ...saved, ranks: [] }, { expected: 400 });
 }
 
 test('Treueprogramm, Rangwechsel, Kartentausch und Berechtigungen im lokalen Datenbankadapter', (t) => exercise(t));

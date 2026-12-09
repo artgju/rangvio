@@ -6,6 +6,8 @@ const previewAssets = [
   'assets/rangvio-shop-urban.webp',
   'assets/rangvio-editorial.webp',
   'assets/rangvio-pass.webp',
+  'assets/rangvio-hero-still.webp',
+  'assets/rangvio-hero-motion.mp4',
   'assets/type/barlow-condensed-bold.ttf',
   'assets/type/barlow-license.txt',
 ];

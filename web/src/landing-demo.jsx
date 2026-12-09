@@ -22,11 +22,11 @@ const ranks = [
 
 const initialVisit = { step: 0, points: 6, rankIndex: 0, booking: null };
 
-function CustomerPreview({ points, rankIndex }) {
+function CustomerPreview({ points, rankIndex, step }) {
   const rank = ranks[rankIndex];
 
   return (
-    <figure className="rd-preview">
+    <figure className="rd-preview" data-step={step}>
       <figcaption><WalletCards size={17} aria-hidden="true" /> Kundenkarte</figcaption>
       <div className="rd-phone">
         <div className="rd-phone-camera" aria-hidden="true" />
@@ -45,6 +45,7 @@ function CustomerPreview({ points, rankIndex }) {
         </div>
         <div className="rd-phone-qr">
           <QrImage value="rangvio-demo:studio-nord:mika-weber" label="QR-Code der Beispielkarte" />
+          {step === 1 && <i className="rd-scan-flash" aria-hidden="true" />}
           <span>Beim Besuch vorzeigen</span>
         </div>
         <div className="rd-phone-benefit">
@@ -55,7 +56,7 @@ function CustomerPreview({ points, rankIndex }) {
   );
 }
 
-export function LandingDemo() {
+export function LandingDemo({ allowMotion = true }) {
   const [visit, setVisit] = useState(initialVisit);
   const [selection, setSelection] = useState(services[0].id);
   const actionHeading = useRef(null);
@@ -96,7 +97,7 @@ export function LandingDemo() {
   }
 
   return (
-    <section className="rangvio-demo" id="demo" aria-labelledby="rd-title">
+    <section className="rangvio-demo" id="demo" aria-labelledby="rd-title" data-motion={allowMotion || undefined}>
       <div className="rd-inner">
         <header className="rd-heading">
           <div>
@@ -116,7 +117,7 @@ export function LandingDemo() {
               ))}
             </ol>
           </aside>
-          <CustomerPreview points={visit.points} rankIndex={visit.rankIndex} />
+          <CustomerPreview points={visit.points} rankIndex={visit.rankIndex} step={visit.step} />
           <div className="rd-barber">
             <div className="rd-barber-header"><Scissors size={17} aria-hidden="true" /> Barber-Ansicht</div>
             {visit.step === 0 && (

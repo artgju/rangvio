@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, BadgePercent, ChevronDown, Layers3, QrCode, ScanLine, Scissors, Settings2, TrendingUp } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowRight, ArrowUpRight, BadgePercent, ChevronDown, Layers3, Pause, Play, QrCode, ScanLine, Scissors, Settings2, TrendingUp } from 'lucide-react';
 import { api } from './api.js';
 import { Brand, ProductCredit } from './ui.jsx';
 import { LandingDemo } from './landing-demo.jsx';
+import silverTicket from './assets/studio-nord-silber.webp';
+import goldTicket from './assets/studio-nord-gold.webp';
 import './landing.css';
 
 const staticPreview = import.meta.env.MODE === 'sales-preview';
@@ -20,12 +22,54 @@ function publicHttpsUrl(value) {
 const previewAppUrl = publicHttpsUrl(import.meta.env.VITE_PREVIEW_APP_URL);
 const shopLoginUrl = staticPreview ? (previewAppUrl && new URL('/app', previewAppUrl).href) : '/app';
 const shopLoginHref = shopLoginUrl || '#shop-login';
+const assetBase = import.meta.env.BASE_URL + 'assets/';
 
 const flow = [
-  { Icon: QrCode, title: 'Karte holen', text: 'Der Kunde scannt den QR-Code im Laden und erstellt seine persönliche Treuekarte.' },
-  { Icon: ScanLine, title: 'Besuch buchen', text: 'Der Barber scannt die Kundenkarte, wählt die Leistung und bestätigt die Punkte.' },
-  { Icon: TrendingUp, title: 'Vorteile nutzen', text: 'Die Karte zeigt den neuen Punktestand, den Rang und die passenden Rabatte.' },
+  { Icon: QrCode, title: 'Karte holen', text: 'Dein Kunde scannt den Shop-Code und erstellt seine persönliche Treuekarte.', detail: 'Kundenkarte', value: 'Studio Nord', sub: 'Mika Weber' },
+  { Icon: ScanLine, title: 'Besuch buchen', text: 'Dein Team scannt die Karte und bucht den Haarschnitt. Mika bekommt vier Punkte.', detail: 'Haarschnitt gebucht', value: '+4 Punkte', sub: 'Silber · vorher 6 von 10' },
+  { Icon: TrendingUp, title: 'Gold erreichen', text: 'Mit zehn Punkten steigt Mika auf. Sein neuer Rang bringt ihm zehn Prozent auf Haarschnitte.', detail: 'Rangaufstieg', value: 'Gold', sub: '10 % auf Haarschnitte' },
 ];
+
+function motionAllowed() {
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
+}
+
+function useMotionAllowed() {
+  const [allowed, setAllowed] = useState(motionAllowed);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setAllowed(motionAllowed());
+    query.addEventListener('change', update);
+    navigator.connection?.addEventListener?.('change', update);
+    return () => {
+      query.removeEventListener('change', update);
+      navigator.connection?.removeEventListener?.('change', update);
+    };
+  }, []);
+  return allowed;
+}
+
+function useInView(ref, threshold) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    let intersects = !('IntersectionObserver' in window);
+    const update = () => setVisible(intersects && !document.hidden);
+    const observer = 'IntersectionObserver' in window && new IntersectionObserver(([entry]) => {
+      intersects = entry.isIntersecting && entry.intersectionRatio >= threshold;
+      update();
+    }, { threshold: [0, threshold] });
+    if (observer) observer.observe(element);
+    document.addEventListener('visibilitychange', update);
+    update();
+    return () => {
+      if (observer) observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [ref, threshold]);
+  return visible;
+}
 
 const questions = [
   { title: 'Brauche ich ein neues Kassensystem?', text: 'Dein Team bucht Treuepunkte in Rangvio. Bezahlt und abgerechnet wird wie gewohnt an deiner Kasse.' },
@@ -50,8 +94,86 @@ function SalesHeader() {
   );
 }
 
-function SalesHero() {
-  const assetBase = import.meta.env.BASE_URL + 'assets/';
+function HeroVisual({ allowMotion }) {
+  const stage = useRef(null);
+  const film = useRef(null);
+  const visible = useInView(stage, .04);
+  const [paused, setPaused] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const moving = allowMotion && visible && !paused && !failed;
+  useEffect(() => {
+    if (!allowMotion) setStarted(false);
+    if (moving) setRequested(true);
+    if (!film.current) return;
+    if (moving) film.current.play().catch(error => {
+      if (error.name === 'NotAllowedError') setPaused(true);
+    });
+    else film.current.pause();
+  }, [moving, requested, allowMotion]);
+  useEffect(() => {
+    if (!moving) return;
+    const node = stage.current;
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let frame = 0, pointerX = 0, pointerY = 0;
+    const paint = () => {
+      frame = 0;
+      const bounds = node.getBoundingClientRect();
+      const scroll = Math.max(-1, Math.min(1, (window.innerHeight * .42 - bounds.top - bounds.height * .44) / window.innerHeight));
+      node.style.setProperty('--hero-x', (pointerX * 8).toFixed(2) + 'px');
+      node.style.setProperty('--hero-y', (scroll * 13 + pointerY * 4).toFixed(2) + 'px');
+      node.style.setProperty('--light-x', (pointerX * 22).toFixed(2) + 'px');
+      node.style.setProperty('--light-y', (pointerY * 12).toFixed(2) + 'px');
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    const pointer = event => {
+      const rect = node.getBoundingClientRect();
+      pointerX = (event.clientX - rect.left) / rect.width * 2 - 1;
+      pointerY = (event.clientY - rect.top) / rect.height * 2 - 1;
+      schedule();
+    };
+    const reset = () => { pointerX = 0; pointerY = 0; schedule(); };
+    if (fine) {
+      node.addEventListener('pointermove', pointer, {passive: true});
+      node.addEventListener('pointerleave', reset);
+    }
+    window.addEventListener('scroll', schedule, {passive: true});
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      node.removeEventListener('pointermove', pointer);
+      node.removeEventListener('pointerleave', reset);
+      ['--hero-x', '--hero-y', '--light-x', '--light-y'].forEach(name => node.style.removeProperty(name));
+    };
+  }, [moving]);
+  return (
+    <figure className="sales-hero-visual" ref={stage}>
+      <div className="sales-hero-lens">
+        <img src={assetBase + 'rangvio-hero-still.webp'} width="960" height="720" fetchPriority="high"
+          alt="Rangvio für den Barbershop mit Kundenkarte und Präzisionstrimmer."
+          onError={event => {
+            const photo = event.currentTarget;
+            if (!photo.src.endsWith('/rangvio-editorial.webp')) {
+              photo.src = assetBase + 'rangvio-editorial.webp';
+              photo.alt = 'Ein Barber schneidet seinem Kunden einen Fade.';
+            }
+          }} />
+        {allowMotion && requested && !failed && <video ref={film} src={assetBase + 'rangvio-hero-motion.mp4'} aria-hidden="true"
+          className={started ? 'has-frame' : ''} muted loop playsInline preload="none" disablePictureInPicture
+          onPlaying={() => setStarted(true)} onError={() => setFailed(true)} />}
+      </div>
+      <i className="sales-lens-light" aria-hidden="true" />
+      {allowMotion && !failed && <button className="sales-motion-control" type="button" onClick={() => setPaused(!paused)}
+        aria-label={paused ? 'Produktanimation abspielen' : 'Produktanimation pausieren'} title={paused ? 'Produktanimation abspielen' : 'Produktanimation pausieren'}>
+        {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+      </button>}
+    </figure>
+  );
+}
+
+function SalesHero({ allowMotion }) {
   return (
     <section className="sales-hero" aria-labelledby="sales-title">
       <div className="sales-hero-copy">
@@ -63,39 +185,67 @@ function SalesHero() {
           <a className="sales-button sales-secondary" href="#ablauf">Ablauf ansehen <ArrowDown size={17} aria-hidden="true" /></a>
         </div>
       </div>
-      <figure className="sales-hero-visual">
-        <img src={assetBase + 'rangvio-editorial.webp'} width="1024" height="688" fetchPriority="high" alt="Ein bärtiger Barber schneidet seinem Kunden einen Fade."
-          onError={(event) => {
-            const photo = event.currentTarget;
-            if (!photo.src.endsWith('/rangvio-shop-urban.webp')) {
-              photo.alt = 'Ein Barber scannt die Treuekarte seines Kunden.';
-              photo.src = assetBase + 'rangvio-shop-urban.webp';
-            }
-          }} />
-        <figcaption className="sales-sample-pass">
-          <div className="sales-pass-issuer"><Scissors size={15} aria-hidden="true" /> Studio Nord <span>Treuekarte</span></div>
-          <strong>Silber</strong>
-          <div className="sales-pass-account"><span>Mika Weber</span><span>6 / 10 Punkte</span></div>
-          <span className="sales-pass-progress" aria-hidden="true" />
-        </figcaption>
-      </figure>
+      <HeroVisual allowMotion={allowMotion} />
     </section>
   );
 }
 
-function SalesFlow() {
+function SalesFlow({ allowMotion }) {
+  const [active, setActive] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const scene = useRef(null);
+  const inView = useInView(scene, .34);
+  const running = allowMotion && inView && playing;
+  const slide = flow[active];
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setTimeout(() => {
+      if (active < flow.length - 1) setActive(active + 1);
+      else setPlaying(false);
+    }, 4700);
+    return () => window.clearTimeout(timer);
+  }, [running, active]);
+  const select = index => { setPlaying(false); setActive(index); };
+  function toggle() {
+    if (!playing && active === flow.length - 1) setActive(0);
+    setPlaying(!playing);
+  }
   return (
     <section className="sales-flow" id="ablauf" aria-labelledby="sales-flow-title">
-      <div className="sales-wrap">
-        <h2 id="sales-flow-title">Vom ersten Scan zum Stammkunden.</h2>
-        <ol className="sales-flow-grid">
-          {flow.map(({ Icon, title, text }, index) => (
-            <li key={title}>
-              <div className="sales-flow-index"><span>{String(index + 1).padStart(2, '0')}</span><Icon size={26} strokeWidth={1.6} aria-hidden="true" /></div>
-              <div><h3>{title}</h3><p>{text}</p></div>
-            </li>
-          ))}
-        </ol>
+      <div className="sales-wrap sales-flow-layout">
+        <div className="sales-flow-copy">
+          <h2 id="sales-flow-title">Vom ersten Scan <span>zum Stammkunden.</span></h2>
+          <ol className="sales-flow-list" aria-label="Schritte des Treueprogramms">
+            {flow.map(({ Icon, title, text }, index) => (
+              <li key={title}>
+                <button type="button" aria-pressed={active === index} aria-controls="sales-flow-scene"
+                  onFocus={() => setPlaying(false)} onClick={() => select(index)}>
+                  <Icon size={21} strokeWidth={1.7} aria-hidden="true" />
+                  <span><strong>{title}</strong><span>{text}</span></span>
+                  <ArrowUpRight size={17} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <figure ref={scene} id="sales-flow-scene" className={'sales-flow-scene sales-scene-' + active}
+          data-moving={allowMotion && inView || undefined}>
+          <img className="sales-shop-photo" src={assetBase + 'rangvio-shop-urban.webp'} width="1728" height="1152" loading="lazy"
+            alt="Barber und Kunde zeigen die digitale Karte am Tresen." />
+          <div className="sales-story-pass" aria-hidden="true">
+            <img src={silverTicket} alt="" width="660" height="698" loading="lazy" />
+            <img className="sales-story-gold" src={goldTicket} alt="" width="660" height="698" loading="lazy" />
+            <i className="sales-read-line" />
+          </div>
+          <figcaption className="sales-story-caption" aria-live={running ? 'off' : 'polite'} aria-atomic="true">
+            <span>{slide.detail}</span><strong key={slide.value}>{slide.value}</strong><small>{slide.sub}</small>
+          </figcaption>
+          {allowMotion && <button type="button" className="sales-motion-control sales-tour-control"
+            aria-label={playing ? 'Automatischen Ablauf pausieren' : 'Automatischen Ablauf abspielen'}
+            title={playing ? 'Automatischen Ablauf pausieren' : 'Automatischen Ablauf abspielen'} onClick={toggle}>
+            {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+          </button>}
+        </figure>
       </div>
     </section>
   );
@@ -156,6 +306,7 @@ function Questions() {
 }
 
 export function Landing() {
+  const allowMotion = useMotionAllowed();
   const [site, setSite] = useState(() => staticPreview ? {
     pilotContactUrl: publicHttpsUrl(import.meta.env.VITE_PREVIEW_CONTACT_URL)?.href,
   } : {});
@@ -171,9 +322,9 @@ export function Landing() {
     <div className="sales-page" style={{ '--sales-pass-art': `url("${import.meta.env.BASE_URL}assets/rangvio-pass.webp")` }}>
       <SalesHeader />
       <main id="main">
-        <SalesHero />
-        <SalesFlow />
-        <LandingDemo />
+        <SalesHero allowMotion={allowMotion} />
+        <SalesFlow allowMotion={allowMotion} />
+        <LandingDemo allowMotion={allowMotion} />
         <Program />
         <Questions />
         {site.pilotContactUrl && (

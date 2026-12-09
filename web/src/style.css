@@ -164,6 +164,17 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: 0 0 18px; acc
 .rank-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .discounts { display: grid; gap: .5rem; padding-top: .65rem; border-top: 1px solid var(--line); font-size: .87rem; }
 .discount-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr)); gap: .5rem; }
+.program-form .service-rule:has(.rule-delete) { grid-template-columns: minmax(0, 1.5fr) minmax(72px, .75fr) auto auto; }
+.rank-rule-heading { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.rank-rule-heading h3 { min-width: 0; }
+.program-form .button.rule-delete { align-self: end; padding-inline: .5rem; }
+.program-form .button.rule-delete:not(:disabled), .program-form .button.discount-clear:not(:disabled) { color: #90362e; }
+.program-form .button.rule-delete:hover:not(:disabled), .program-form .button.discount-clear:hover:not(:disabled) { color: #6a271f; background: #f7e8e1; border-color: #b98c82; }
+.discount-rule { display: flex; align-items: flex-end; gap: .15rem; min-width: 0; }
+.discount-rule .field { flex: 1; }
+.program-form .button.discount-clear { min-width: 34px; min-height: 44px; padding: 0; }
+.program-save-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.dialog .rank-transfer-info { margin-top: .65rem; }
 .save-panel { position: sticky; bottom: .6rem; z-index: 1; }
 .save-panel .panel-actions { justify-content: space-between; }
 .team-list { display: grid; gap: .3rem; padding: 0; margin: 0; list-style: none; }
@@ -276,6 +287,12 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: 0 0 18px; acc
   .mode-nav button { padding-inline: .49rem; }
   .rank-fields, .row-fields { grid-template-columns: 1fr; }
   .service-rule { grid-template-columns: minmax(0, 1.2fr) minmax(58px, .6fr) auto; gap: .42rem; }
+  .program-form .service-rule:has(.rule-delete) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(82px, 1fr);
+    padding-bottom: .6rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .program-form .service-rule .rule-delete { justify-self: end; }
   .service-grid { grid-template-columns: 1fr; }
   .manual-entry form { grid-template-columns: 1fr; }
   .save-panel { bottom: .25rem; }
