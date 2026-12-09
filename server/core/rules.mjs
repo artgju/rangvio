@@ -160,18 +160,26 @@ export function viewShop(shop) {
   };
 }
 
-export function standardProgram(premium = false) {
+/** Branchenvorlagen: drei typische Leistungen je Branche. Ränge und Rabattstaffel sind für alle gleich. */
+export const industries = {
+  barber: { label: 'Barbershop', services: [['haircut', 'Haarschnitt', 300], ['beard', 'Bartpflege', 200], ['wash', 'Haarwäsche', 50]] },
+  beauty: { label: 'Beauty und Kosmetik', services: [['treatment', 'Behandlung', 300], ['nails', 'Nägel', 200], ['care', 'Pflegeprodukt', 50]] },
+  cafe: { label: 'Café und Bäckerei', services: [['coffee', 'Kaffee', 100], ['breakfast', 'Frühstück', 200], ['cake', 'Kuchen', 50]] },
+  restaurant: { label: 'Restaurant', services: [['dinner', 'Hauptgericht', 300], ['lunch', 'Mittagstisch', 200], ['drink', 'Getränk', 50]] },
+  fitness: { label: 'Studio und Kurse', services: [['class', 'Kurs', 300], ['session', 'Personal Training', 200], ['drink', 'Shake', 50]] },
+  retail: { label: 'Einzelhandel', services: [['purchase', 'Einkauf', 300], ['service', 'Service', 200], ['extra', 'Zubehör', 50]] },
+};
+
+export function standardProgram(premium = false, industry = 'barber') {
+  const [first, second, third] = (industries[industry] ?? industries.barber).services
+    .map(([id, name, points]) => ({ id, name, points, active: true }));
   return {
-    services: [
-      { id: 'haircut', name: 'Haarschnitt', points: 300, active: true },
-      { id: 'beard', name: 'Bartpflege', points: 200, active: true },
-      { id: 'wash', name: 'Haarwäsche', points: 50, active: true },
-    ],
+    services: [first, second, third],
     ranks: [
       { id: 'member', name: premium ? 'Tiger' : 'Member', pointsRequired: 1000, expiryDays: null, discounts: {} },
-      { id: 'bronze', name: premium ? 'Löwe' : 'Bronze', pointsRequired: 1500, expiryDays: 180, discounts: { haircut: 500 } },
-      { id: 'silver', name: premium ? 'Panther' : 'Silber', pointsRequired: 2000, expiryDays: 180, discounts: { haircut: 1000, beard: 500 } },
-      { id: 'gold', name: premium ? 'Adler' : 'Gold', pointsRequired: null, expiryDays: 180, discounts: { haircut: 1500, beard: 1000 } },
+      { id: 'bronze', name: premium ? 'Löwe' : 'Bronze', pointsRequired: 1500, expiryDays: 180, discounts: { [first.id]: 500 } },
+      { id: 'silver', name: premium ? 'Panther' : 'Silber', pointsRequired: 2000, expiryDays: 180, discounts: { [first.id]: 1000, [second.id]: 500 } },
+      { id: 'gold', name: premium ? 'Adler' : 'Gold', pointsRequired: null, expiryDays: 180, discounts: { [first.id]: 1500, [second.id]: 1000 } },
     ],
   };
 }

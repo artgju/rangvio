@@ -134,6 +134,14 @@ test('Rangvio serves the browser app and the full shop and card workflow', async
   } })).payload.shop;
   assert.equal((await json('/api/session')).payload.demoCustomerShops.find(({ slug }) => slug === extra.slug)?.name, extra.name);
   assert.equal((await openDemo('/api/demo/shops/neuer-laden/card')).payload.card.shopName, extra.name);
+  const cafe = (await json('/api/shops', { method: 'POST', cookie: admin, expected: 201, body: {
+    slug: 'cafe-ecke', name: 'Café Ecke', tier: 'standard', industry: 'cafe',
+  } })).payload.shop;
+  assert.equal(cafe.services[0].name, 'Kaffee');
+  assert.ok(cafe.ranks.some((rank) => Number(rank.discounts.coffee) > 0));
+  await json('/api/shops', { method: 'POST', cookie: admin, expected: 400, body: {
+    slug: 'falsche-branche', name: 'Falsch', tier: 'standard', industry: 'toString',
+  } });
 
   const customer = { name: 'Erika Testkunde', street: 'Beispielweg 10' };
   const enroll = '/api/public/shops/barbershop-a/register';

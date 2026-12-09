@@ -3,7 +3,7 @@ import {
   advanceRank, audit, bumpAll, bumpShop, createCard, createCustomer, createShop, createStaff, currentCard,
   customerByQr, platformActive, refreshRank, refreshShopRanks, requireShop, verifyActive, viewCard,
 } from './model.mjs';
-import { ApiError, boolean, invalid, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
+import { ApiError, boolean, industries, invalid, standardProgram, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
 
 const own = (value, key) => Object.hasOwn(value, key);
 
@@ -86,8 +86,10 @@ export function createOperations(db, { clock, demo }) {
       const tier = shopTier(input.tier);
       const active = own(input, 'active') ? boolean(input.active, 'Der Shopstatus ist ungültig.') : true;
       const selfManage = own(input, 'selfManage') ? boolean(input.selfManage, 'Die Freigabe ist ungültig.') : false;
+      const industry = own(input, 'industry') ? input.industry : 'barber';
+      if (typeof industry !== 'string' || !own(industries, industry)) invalid('Wähle eine Branchenvorlage.');
       return db.tx(async (tx) => {
-        const shop = await createShop(tx, { name, slug, tier, active, selfManage });
+        const shop = await createShop(tx, { name, slug, tier, active, selfManage, program: standardProgram(false, industry) });
         if (!shop) throw new ApiError(409, 'Dieser Linkname wird bereits verwendet.');
         await audit(tx, { shopId: shop.id, userId: user.id, event: 'shop.created', now: clock() });
         return { shop: viewShop(shop) };
