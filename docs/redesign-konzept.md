@@ -11,7 +11,7 @@ App (Kunden- und Shop-Oberfläche) und Verkaufsseite komplett überarbeiten: Pre
 - **Gefühl:** Stammgast sein. Status statt Rabattjagd.
 - **Heldenobjekt:** die Karte. Ihr Material folgt dem Rang (Graphit, Bronze, Silber, Gold, Platin, Obsidian), mit Glanz, der auf Zeiger und Gerätelage reagiert (`web/src/card.jsx`, `materialFor`).
 - **Stempel-Moment:** Jede Buchung landet als Stempel („+3“) auf der Karte. Beim Aufstieg wechselt das Material.
-- **Farben:** Tinte `#0d0c0f`, Papier `#f4f0e8`, Akzent „Glut“ (Stempelrot) `#ff4a1c`. Kein Lime mehr.
+- **Farben:** Tinte `#0d0c0f`, Papier `#f4f0e8`, Akzent „Champagner“ `#d6b98c` (hell `#e7cfa6`, sehr hell `#f3e4c6`). Kein Orange und kein Lime (Vural, 9.12.: Orange wirkte wie AI-Slop). Stempel auf hellen Materialien in Tinte.
 - **Schrift (selbst gehostet, `web/src/fonts.css`):** Bricolage Grotesque (Display), Geist (Text), Geist Mono (Zahlen, Codes), Instrument Serif kursiv (emotionale Akzentwörter).
 - **Zeichen:** Rang-Winkel (Chevrons) statt Balkendiagramm.
 
