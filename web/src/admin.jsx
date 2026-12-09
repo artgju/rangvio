@@ -4,7 +4,7 @@ import {
   ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, Trash2, UsersRound, X,
 } from 'lucide-react';
 import { api, registrationHref, registrationUrl, requestId, segment, shopPath } from './api.js';
-import { Button, Chip, CopyField, DemoCardLink, Dialog, Field, Loading, Notice, QrImage, Toggle } from './ui.jsx';
+import { Button, Chip, CopyField, DemoCardLink, Dialog, Field, Loading, Notice, QrImage, Toggle, newTab } from './ui.jsx';
 import { Barber } from './barber.jsx';
 import { Insignia } from './card.jsx';
 
@@ -245,7 +245,7 @@ function RegistrationPoster({ shop }) {
         {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && <p className="fine">Dieser lokale QR-Code ist nur auf dem Gerät erreichbar, auf dem Rangvio läuft.</p>}
         <CopyField value={url} label="Registrierungslink" />
         <div className="panel-actions">
-          <a href={href} target="_blank" rel="noreferrer" className="button outline">Seite öffnen <ExternalLink size={16} /></a>
+          <a href={href} {...newTab} className="button outline">Seite öffnen <ExternalLink size={16} /></a>
           <Button variant="outline" onClick={() => window.print()}><Printer size={17} />QR-Aufsteller drucken</Button>
         </div>
       </div>
@@ -635,7 +635,7 @@ export function Management({ session, shops, onShopChange, onPlatformChange }) {
             </div>}
             {tab === 'program' && <ProgramEditor key={shop.id} shop={shop} editable={editable} onChange={onShopChange} onDirty={setDirty} />}
             {tab === 'team' && <Team key={shop.id} shop={shop} admin={admin} platformActive={session.platformActive} />}
-            {tab === 'visits' && <Barber key={shop.id} shop={shop} platformActive={session.platformActive} embedded />}
+            {tab === 'visits' && <Barber key={shop.id} shop={shop} platformActive={session.platformActive} demo={session.demo} embedded />}
           </>
         ) : <section className="panel empty-state"><span className="section-icon"><Store size={23} /></span><h2>{admin ? 'Dein erster Shop' : 'Kein Shop zugewiesen'}</h2><p>{admin ? 'Lege einen Shop an, um seine Treuekarte und Zugänge einzurichten.' : 'Wende dich an die Plattformverwaltung.'}</p>{admin && <Button onClick={() => setCreating(true)}><Plus size={17} />Shop anlegen</Button>}</section>}
         {creating && <ShopCreate onClose={() => setCreating(false)} onCreated={(created) => { onShopChange(created); setShopId(created.id); setTab('summary'); setCreating(false); }} />}

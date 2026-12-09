@@ -328,7 +328,7 @@ input[type='checkbox'] { accent-color: var(--ember); width: 18px; height: 18px; 
   .insight-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
-  .management { grid-template-columns: 1fr; }
+  .management { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 18px 20px; }
   .sidebar-shops { grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); overflow-x: auto; }
   .new-shop { margin-top: 0; }

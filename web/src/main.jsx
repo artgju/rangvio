@@ -7,6 +7,7 @@ import { CustomerCard, Login, Registration } from './public.jsx';
 import { Landing } from './landing.jsx';
 import { Management } from './admin.jsx';
 import { Barber } from './barber.jsx';
+import { PREVIEW, currentPath, link } from './nav.js';
 import './style.css';
 
 const roles = { admin: 'Plattform', owner: 'Inhaber', barber: 'Team' };
@@ -47,7 +48,7 @@ function Workspace({ session, setSession }) {
   return (
     <div className="workspace">
       <header className="workspace-header">
-        <Brand href="/app" />
+        <Brand href={link('/app')} />
         <div className="session-bar">
           <Chip tone="blue">{roles[session.user.role]}</Chip>
           <span className="account-email" title={session.user.email}>{session.user.email}</span>
@@ -82,7 +83,7 @@ function Application() {
 }
 
 function NotFound() {
-  return <><header className="public-header"><div className="public-header-inner"><Brand /></div></header><main id="main" className="personal-shell"><section className="personal-panel"><h1>Seite nicht gefunden</h1><p>Überprüfe den Link oder kehre zur Startseite zurück.</p><a href="/" className="button primary">Zur Startseite</a></section></main><Footer /></>;
+  return <><header className="public-header"><div className="public-header-inner"><Brand /></div></header><main id="main" className="personal-shell"><section className="personal-panel"><h1>Seite nicht gefunden</h1><p>Überprüfe den Link oder kehre zur Startseite zurück.</p><a href={link('/')} className="button primary">Zur Startseite</a></section></main><Footer /></>;
 }
 
 function DemoCustomer({ slug }) {
@@ -91,7 +92,7 @@ function DemoCustomer({ slug }) {
     const controller = new AbortController();
     api('/demo/shops/' + segment(slug) + '/card', { method: 'POST', body: {}, signal: controller.signal })
       .then(({ card }) => {
-        if (!controller.signal.aborted) location.replace(cardHref(card.token) + '?demo=1');
+        if (!controller.signal.aborted) location.replace(cardHref(card.token, { demo: true }));
       })
       .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
     return () => controller.abort();
@@ -99,17 +100,33 @@ function DemoCustomer({ slug }) {
   return (
     <><header className="public-header"><div className="public-header-inner"><Brand /></div></header>
       <main id="main" className="personal-shell"><section className="personal-panel">
-        {error ? <><h1>Kundenansicht</h1><Notice>{error}</Notice><a className="button secondary" href="/app">Zur Zugangsauswahl</a></>
+        {error ? <><h1>Kundenansicht</h1><Notice>{error}</Notice><a className="button secondary" href={link('/app')}>Zur Zugangsauswahl</a></>
           : <Loading label="Kundenkarte wird geöffnet …" />}
       </section></main><Footer /></>
   );
 }
 
-function Route() {
-  if (import.meta.env.MODE === 'sales-preview') return <Landing />;
+function useLocationPath() {
+  const [path, setPath] = useState(currentPath);
+  useEffect(() => {
+    if (!PREVIEW) return;
+    const update = () => {
+      const next = currentPath();
+      setPath((current) => {
+        if (current !== next) window.scrollTo(0, 0);
+        return next;
+      });
+    };
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  return path;
+}
 
+function Route() {
+  const path = useLocationPath();
   try {
-    const [section, key, ...rest] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const [section, key, ...rest] = path.split('/').filter(Boolean).map(decodeURIComponent);
     if (!section) return <Landing />;
     if (rest.length === 0 && section === 's' && key) return <Registration slug={key} />;
     if (rest.length === 0 && section === 'c' && key) return <CustomerCard token={key} />;

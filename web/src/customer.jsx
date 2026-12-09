@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, LockKeyhole, Maximize2, RefreshCw, 
 import { api, cardHref, formatDate, pointLabel, publicShopPath, segment } from './api.js';
 import { Brand, Button, CopyField, Field, Footer, Loading, Notice, QrImage } from './ui.jsx';
 import { Insignia, LoyaltyCard, Stamp, materialFor, materialNames } from './card.jsx';
+import { isDemoView, link } from './nav.js';
 import './customer.css';
 
 function CustomerPage({ demo = false, shop, children }) {
@@ -11,7 +12,7 @@ function CustomerPage({ demo = false, shop, children }) {
       <header className="rc-masthead">
         <div className="rc-container">
           <Brand />
-          {demo ? <a className="rc-demo-back" href="/app"><ArrowLeft size={15} />Testzugänge</a>
+          {demo ? <a className="rc-demo-back" href={link('/app')}><ArrowLeft size={15} />Testzugänge</a>
             : shop && <span className="rc-masthead-shop">{shop}</span>}
         </div>
       </header>
@@ -238,7 +239,7 @@ export function CustomerCard({ token }) {
     return () => clearTimeout(timer);
   }, [moment]);
 
-  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const demo = isDemoView();
   const view = useMemo(() => {
     if (!card) return null;
     const ladder = card.ladder ?? [card.rank];

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Camera, ChevronRight, CircleCheck, KeyRound, Plus, ScanLine, Sparkles, X } from 'lucide-react';
 import { api, cardHref, pointLabel, requestId, shopPath } from './api.js';
-import { Button, CopyField, DemoCardLink, Field, Notice } from './ui.jsx';
+import { Button, CopyField, DemoCardLink, Field, Notice, newTab } from './ui.jsx';
 import { LoyaltyCard, Stamp, materialFor } from './card.jsx';
 
 export function Scanner({ onScan, onClose }) {
@@ -122,7 +122,7 @@ function Recovery({ shop }) {
         <CustomerSummary card={reissued} />
         <p>Gib den neuen Kartenlink nur an die geprüfte Person weiter.</p>
         <CopyField label="Neuer Kartenlink" value={location.origin + path} />
-        <a className="button outline" href={path} target="_blank" rel="noreferrer">Ersatzkarte öffnen <ChevronRight size={17} /></a>
+        <a className="button outline" href={path} {...newTab}>Ersatzkarte öffnen <ChevronRight size={17} /></a>
         <Button variant="subtle" onClick={() => setReissued(null)}>Weiteren Kunden suchen</Button>
       </section>
     );
@@ -281,7 +281,13 @@ export function Barber({ shop, platformActive, embedded = false, demo = false })
                   <span className="kicker">Bereit</span>
                   <h2>Nächster <em className="serif">Gast</em>?</h2>
                   <p>Scanne den Code auf seinem Handy. Danach Leistung antippen, stempeln, fertig.</p>
-                  {!camera && <Button className="large" onClick={() => setCamera(true)} busy={busy}><Camera size={19} />Karte scannen</Button>}
+                  <div className="panel-actions">
+                    {!camera && <Button className="large" onClick={() => setCamera(true)} busy={busy}><Camera size={19} />Karte scannen</Button>}
+                    {demo && <Button variant="outline" className="large" busy={busy} onClick={async () => {
+                      setBusy(true);
+                      try { const { card } = await api(shopPath(shop.id) + '/sample'); await scan(card.qrCode); } catch (err) { setError(err.message); setBusy(false); }
+                    }}><Sparkles size={17} />Beispielgast scannen</Button>}
+                  </div>
                   <Notice>{error}</Notice>
                   <details className="manual-entry">
                     <summary>Code von Hand eingeben</summary>

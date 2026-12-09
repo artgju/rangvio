@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { api, demoCustomerHref } from './api.js';
+import { PREVIEW, link } from './nav.js';
 import { Brand, Button, Field, Footer, Notice } from './ui.jsx';
 import { LoyaltyCard } from './card.jsx';
 import './access.css';
@@ -10,7 +11,7 @@ function AccessHeader() {
     <header className="public-header">
       <div className="public-header-inner">
         <Brand />
-        <a className="quiet-link" href="/"><ArrowLeft size={16} />Zur Startseite</a>
+        <a className="quiet-link" href={link('/')}><ArrowLeft size={16} />Zur Startseite</a>
       </div>
     </header>
   );
@@ -66,7 +67,7 @@ export function Login({ session, onSession }) {
           </section>
           {session.demo && (
             <section className="demo-shortcuts" aria-labelledby="demo-shortcuts-title">
-              <h2 id="demo-shortcuts-title">Lokale Testzugänge</h2>
+              <h2 id="demo-shortcuts-title">{PREVIEW ? 'Vorschau mit Beispieldaten' : 'Lokale Testzugänge'}</h2>
               <h3>Als Kunde</h3>
               {session.demoCustomerShops?.length ? <div className="demo-customer-links">
                 {session.demoCustomerShops.map((shop) => (
@@ -86,6 +87,7 @@ export function Login({ session, onSession }) {
                 </Button>
               ))}</div>
               <p>Wähle einen Teamzugang und bestätige mit „Anmelden“.</p>
+              {PREVIEW && <Button variant="subtle" onClick={async () => { (await import('./mock.js')).resetPreview(); location.reload(); }}>Beispieldaten zurücksetzen</Button>}
             </section>
           )}
         </div>

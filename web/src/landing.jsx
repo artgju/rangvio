@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { Brand, ProductCredit, QrImage } from './ui.jsx';
 import { Insignia, LoyaltyCard, Stamp, materialFor, materialNames } from './card.jsx';
 import { LandingDemo, ladder } from './landing-demo.jsx';
+import { link } from './nav.js';
 import './landing.css';
 
 const staticPreview = import.meta.env.MODE === 'sales-preview';
@@ -21,8 +22,8 @@ function publicHttpsUrl(value) {
 }
 
 const previewAppUrl = publicHttpsUrl(import.meta.env.VITE_PREVIEW_APP_URL);
-const shopLoginUrl = staticPreview ? (previewAppUrl && new URL('/app', previewAppUrl).href) : '/app';
-const shopLoginHref = shopLoginUrl || '#shop-login';
+const shopLoginUrl = staticPreview ? (previewAppUrl ? new URL('/app', previewAppUrl).href : link('/app')) : '/app';
+const shopLoginHref = shopLoginUrl;
 
 const industries = [
   { id: 'barber', label: 'Barbershop', shop: 'Studio Nord', services: [{ name: 'Haarschnitt', points: 3 }, { name: 'Bartpflege', points: 2 }, { name: 'Haarwäsche', points: 0.5 }] },
@@ -339,7 +340,7 @@ export function Landing() {
                 : <a className="button primary large" href="#demo">Demo ausprobieren <ArrowRight size={18} aria-hidden="true" /></a>}
               <a className="button outline large" href={shopLoginHref}>Shop-Login</a>
             </div>
-            {!shopLoginUrl && <p className="fine" id="shop-login">Der Online-Zugang ist noch nicht freigeschaltet. In der Demo kannst du den Ablauf schon ausprobieren.</p>}
+            {staticPreview && !previewAppUrl && <p className="fine">Vorschau: Shop-Login und Kundenkarte laufen hier mit Beispieldaten direkt im Browser.</p>}
           </div>
         </section>
       </main>

@@ -1,4 +1,6 @@
+import { PREVIEW, link } from './nav.js';
 export async function api(path, options = {}) {
+  if (PREVIEW) return (await import('./mock.js')).mockApi(path, options);
   let response;
   try {
     response = await fetch('/api' + path, {
@@ -27,10 +29,10 @@ export async function api(path, options = {}) {
 export const segment = encodeURIComponent;
 export const shopPath = (id) => '/shops/' + segment(id);
 export const publicShopPath = (slug) => '/public/shops/' + segment(slug);
-export const cardHref = (token) => '/c/' + segment(token);
-export const demoCustomerHref = (slug) => '/demo/kunde/' + segment(slug);
-export const registrationHref = (slug) => '/s/' + segment(slug);
-export const registrationUrl = (slug) => window.location.origin + registrationHref(slug);
+export const cardHref = (token, options) => link('/c/' + segment(token), options);
+export const demoCustomerHref = (slug) => link('/demo/kunde/' + segment(slug));
+export const registrationHref = (slug) => link('/s/' + segment(slug));
+export const registrationUrl = (slug) => PREVIEW ? location.href.split('#')[0] + registrationHref(slug) : window.location.origin + registrationHref(slug);
 export const pointLabel = (points) =>
   new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(Number(points));
 export const formatDate = (value) =>

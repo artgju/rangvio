@@ -2,12 +2,16 @@ import React, { useEffect, useId, useState } from 'react';
 import QRCode from 'qrcode';
 import { AlertCircle, CheckCircle2, Copy, ExternalLink, LoaderCircle, X } from 'lucide-react';
 import { api, demoCustomerHref } from './api.js';
+import { PREVIEW, link } from './nav.js';
+
+/** Öffnet Links im Betrieb in einem neuen Tab, in der Vorschau in derselben Ansicht. */
+export const newTab = PREVIEW ? {} : { target: '_blank', rel: 'noreferrer' };
 
 export function DemoCardLink({ slug }) {
-  return <a className="button outline" href={demoCustomerHref(slug)} target="_blank" rel="noreferrer">Kundenansicht öffnen <ExternalLink size={16} aria-hidden="true" /></a>;
+  return <a className="button outline" href={demoCustomerHref(slug)} {...newTab}>Kundenansicht öffnen <ExternalLink size={16} aria-hidden="true" /></a>;
 }
 
-export function Brand({ href = import.meta.env.BASE_URL }) {
+export function Brand({ href = PREVIEW ? link('/') : import.meta.env.BASE_URL }) {
   return (
     <a className="brand" href={href} aria-label="Rangvio Startseite">
       <img src={`${import.meta.env.BASE_URL}rangvio.svg`} alt="" width="38" height="38" />
