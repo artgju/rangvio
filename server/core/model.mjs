@@ -10,7 +10,7 @@ export async function platformActive(db, lock = false) {
 export async function requireShop(db, shopId, lock = false, column = 'id') {
   const selector = column === 'slug' ? 'slug' : 'id';
   const row = await db.one(`SELECT * FROM shops WHERE ${selector} = $1${lock ? ' FOR UPDATE' : ''}`, [shopId]);
-  if (!row) throw new ApiError(404, 'Barbershop nicht gefunden.');
+  if (!row) throw new ApiError(404, 'Shop nicht gefunden.');
   return row;
 }
 
@@ -122,7 +122,7 @@ export async function customerByQr(db, shopId, qrCode) {
     'SELECT customers.* FROM cards JOIN customers ON customers.id = cards.customer_id WHERE customers.shop_id = $1 AND cards.qr_code = $2 AND cards.revoked_at IS NULL',
     [shopId, qrCode],
   );
-  if (!customer) throw new ApiError(404, 'Keine gültige Karte für diesen Barbershop gefunden.');
+  if (!customer) throw new ApiError(404, 'Keine gültige Karte für diesen Shop gefunden.');
   return customer;
 }
 
@@ -138,6 +138,8 @@ export function viewCard(card, customer, shop, revealToken = true) {
     rank: viewRank(shop.program.ranks[index]),
     points: customer.points / 100,
     nextRank: next ? { name: next.name } : null,
+    rankIndex: index,
+    ladder: shop.program.ranks.map((rank) => ({ id: rank.id, name: rank.name })),
     expiryAt: customer.expiry_at ? new Date(customer.expiry_at).toISOString() : null,
     revision: card.revision,
     services: viewServices(shop.program.services.filter((service) => service.active)),

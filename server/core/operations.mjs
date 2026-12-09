@@ -7,6 +7,28 @@ import { ApiError, boolean, invalid, label, normalized, record, validateProgram,
 
 const own = (value, key) => Object.hasOwn(value, key);
 
+/** Besuchsverlauf einer Karte: Anzahl, letzter Besuch und die jüngsten Buchungen. */
+async function activity(tx, shopId, customerId) {
+  const summary = await tx.one(
+    'SELECT count(*)::int AS visits, max(booked_at) AS last FROM bookings WHERE shop_id = $1 AND customer_id = $2',
+    [shopId, customerId],
+  );
+  const recent = await tx.rows(
+    'SELECT services, points, previous_rank, rank, booked_at FROM bookings WHERE shop_id = $1 AND customer_id = $2 ORDER BY booked_at DESC LIMIT 6',
+    [shopId, customerId],
+  );
+  return {
+    visits: summary?.visits ?? 0,
+    lastVisitAt: summary?.last ? new Date(summary.last).toISOString() : null,
+    recent: recent.map((row) => ({
+      bookedAt: new Date(row.booked_at).toISOString(),
+      points: row.points / 100,
+      services: row.services.map((service) => service.name),
+      rankUp: row.previous_rank !== row.rank ? row.rank : null,
+    })),
+  };
+}
+
 function requireUser(user) {
   if (!user) throw new ApiError(401, 'Melde dich zuerst an.');
 }
@@ -56,7 +78,7 @@ export function createOperations(db, { clock, demo }) {
 
     async newShop(user, input) {
       adminOnly(user);
-      const name = label(input.name, 'Gib den Namen des Barbershops ein.');
+      const name = label(input.name, 'Gib den Namen des Shops ein.');
       const slug = typeof input.slug === 'string' ? input.slug.trim().toLowerCase() : '';
       if (!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])$/u.test(slug)) {
         invalid('Der Linkname braucht 2 bis 64 Kleinbuchstaben, Zahlen oder Bindestriche.');
@@ -89,7 +111,7 @@ export function createOperations(db, { clock, demo }) {
       adminOnly(user);
       return db.tx(async (tx) => {
         const before = await requireShop(tx, id, true);
-        const name = own(input, 'name') ? label(input.name, 'Gib den Namen des Barbershops ein.') : before.name;
+        const name = own(input, 'name') ? label(input.name, 'Gib den Namen des Shops ein.') : before.name;
         const tier = own(input, 'tier') ? shopTier(input.tier) : before.tier;
         const active = own(input, 'active') ? boolean(input.active, 'Der Shopstatus ist ungültig.') : before.active;
         const selfManage = own(input, 'selfManage') ? boolean(input.selfManage, 'Die Freigabe ist ungültig.') : before.self_manage;
@@ -151,7 +173,7 @@ export function createOperations(db, { clock, demo }) {
     async newStaff(user, id, input) {
       shopStaff(user, id, true);
       if (user.role === 'barber' || (user.role === 'owner' && input.role !== 'barber')) denied();
-      if (input.role !== 'owner' && input.role !== 'barber') invalid('Wähle Shopinhaber oder Barber.');
+      if (input.role !== 'owner' && input.role !== 'barber') invalid('Wähle Inhaber oder Team.');
       const email = emailAddress(input.email);
       const hash = await passwordHash(input.password);
       return db.tx(async (tx) => {
@@ -204,7 +226,7 @@ export function createOperations(db, { clock, demo }) {
         verifyActive(shop, enabled);
         const now = clock();
         const customer = await createCustomer(tx, { shop, name, street, now });
-        if (!customer) throw new ApiError(409, 'Für diese Angaben kann keine neue Karte erstellt werden. Bitte wende dich an den Barbershop.');
+        if (!customer) throw new ApiError(409, 'Für diese Angaben kann keine neue Karte erstellt werden. Bitte wende dich an den Shop.');
         const card = await createCard(tx, customer.id, now);
         return { card: viewCard(card, customer, shop) };
       });
@@ -214,14 +236,14 @@ export function createOperations(db, { clock, demo }) {
       return db.tx(async (tx) => {
         const enabled = await platformActive(tx, true);
         const secretCard = await tx.one('SELECT customers.shop_id FROM cards JOIN customers ON customers.id = cards.customer_id WHERE cards.token = $1 AND cards.revoked_at IS NULL', [token]);
-        if (!secretCard) throw new ApiError(404, 'Diese Karte ist nicht mehr gültig. Dein Barbershop kann dir helfen.');
+        if (!secretCard) throw new ApiError(404, 'Diese Karte ist nicht mehr gültig. Dein Shop kann dir helfen.');
         const shop = await requireShop(tx, secretCard.shop_id, true);
         verifyActive(shop, enabled);
         const card = await tx.one('SELECT * FROM cards WHERE token = $1 AND revoked_at IS NULL', [token]);
-        if (!card) throw new ApiError(404, 'Diese Karte ist nicht mehr gültig. Dein Barbershop kann dir helfen.');
+        if (!card) throw new ApiError(404, 'Diese Karte ist nicht mehr gültig. Dein Shop kann dir helfen.');
         const customer = await tx.one('SELECT * FROM customers WHERE id = $1 AND shop_id = $2', [card.customer_id, shop.id]);
         const updated = await refreshRank(tx, customer, shop, clock());
-        return { card: viewCard(await currentCard(tx, updated.id), updated, shop) };
+        return { card: { ...viewCard(await currentCard(tx, updated.id), updated, shop), activity: await activity(tx, shop.id, updated.id) } };
       });
     },
 
@@ -235,7 +257,7 @@ export function createOperations(db, { clock, demo }) {
         verifyActive(shop, enabled);
         const customer = await customerByQr(tx, id, qrCode);
         const updated = await refreshRank(tx, customer, shop, clock());
-        return { card: viewCard(await currentCard(tx, customer.id), updated, shop, false) };
+        return { card: { ...viewCard(await currentCard(tx, customer.id), updated, shop, false), activity: await activity(tx, shop.id, customer.id) } };
       });
     },
 
@@ -339,6 +361,54 @@ export function createOperations(db, { clock, demo }) {
         if (!card) throw new ApiError(404, 'Die Beispielkarte für diesen Shop ist nicht verfügbar.');
         return { card: viewCard(card, customer, shop) };
       });
+    },
+
+    async insights(user, id) {
+      shopStaff(user, id, true);
+      if (user.role === 'barber') denied();
+      const shop = await requireShop(db, id);
+      const since = new Date(clock().getTime() - 30 * 86_400_000).toISOString();
+      const fortnight = new Date(clock().getTime() - 13 * 86_400_000);
+      fortnight.setUTCHours(0, 0, 0, 0);
+      const members = await db.rows(
+        'SELECT rank_id, count(*)::int AS count FROM customers WHERE shop_id = $1 AND anonymized_at IS NULL GROUP BY rank_id',
+        [id],
+      );
+      const totals = await db.one(
+        'SELECT count(*)::int AS visits, coalesce(sum(points), 0)::int AS points, count(*) FILTER (WHERE previous_rank <> rank)::int AS "rankUps", count(DISTINCT customer_id)::int AS regulars FROM bookings WHERE shop_id = $1 AND booked_at >= $2',
+        [id, since],
+      );
+      const days = await db.rows(
+        "SELECT to_char(date_trunc('day', booked_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day, count(*)::int AS visits FROM bookings WHERE shop_id = $1 AND booked_at >= $2 GROUP BY 1",
+        [id, fortnight.toISOString()],
+      );
+      const recent = await db.rows(
+        'SELECT customers.name, bookings.services, bookings.points, bookings.previous_rank, bookings.rank, bookings.booked_at FROM bookings JOIN customers ON customers.shop_id = bookings.shop_id AND customers.id = bookings.customer_id WHERE bookings.shop_id = $1 ORDER BY bookings.booked_at DESC LIMIT 8',
+        [id],
+      );
+      const count = Object.fromEntries(members.map((row) => [row.rank_id, row.count]));
+      const perDay = Object.fromEntries(days.map((row) => [row.day, row.visits]));
+      return {
+        insights: {
+          members: members.reduce((sum, row) => sum + row.count, 0),
+          visits30: totals.visits,
+          points30: totals.points / 100,
+          rankUps30: totals.rankUps,
+          regulars30: totals.regulars,
+          ranks: shop.program.ranks.map((rank) => ({ id: rank.id, name: rank.name, members: count[rank.id] ?? 0 })),
+          daily: Array.from({ length: 14 }, (_, offset) => {
+            const day = new Date(fortnight.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+            return { day, visits: perDay[day] ?? 0 };
+          }),
+          recent: recent.map((row) => ({
+            name: row.name,
+            services: row.services.map((service) => service.name),
+            points: row.points / 100,
+            rankUp: row.previous_rank !== row.rank ? row.rank : null,
+            bookedAt: new Date(row.booked_at).toISOString(),
+          })),
+        },
+      };
     },
 
     async sample(user, id) {
