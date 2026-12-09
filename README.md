@@ -1,6 +1,6 @@
 # Rangvio
 
-Rangvio ist ein digitales Treueprogramm für Barbershops. Kunden registrieren sich über den Shop-QR-Code. Das Team scannt die Kundenkarte, wählt die erbrachten Leistungen und bucht Punkte. Je nach Rang gelten die im Shop hinterlegten Rabatte.
+Rangvio ist die digitale Treuekarte mit Rängen für jedes Geschäft mit Stammkunden. Barbershops sind die ersten Kunden. Gäste registrieren sich über den QR-Aufsteller des Shops. Das Team scannt die Karte, wählt die erbrachten Leistungen und bucht Punkte. Je nach Rang gelten die im Shop hinterlegten Rabatte.
 
 ## Lokal in VS Code starten
 

@@ -26,3 +26,14 @@ App (Kunden- und Shop-Oberfläche) und Verkaufsseite komplett überarbeiten: Pre
 ## Nicht im Repository
 
 `.data/` (lokale BRNWSH-Daten, Filmquellen), `.env`, `node_modules`, `dist`. Diese liegen nur auf Vurals Rechner unter `Documents\Claude\rangvio` (Sicherung: `Documents\Claude\rangvio-sicherung-2026-12-09`, Original: `Documents\ChatGPT\Wallet Digital\rangvio`).
+
+## Umgesetzt (9. Dezember 2026, Cloud-Sitzung)
+
+- **Karte** (`card.jsx`, `card.css`): sechs Materialien, Glanz folgt Zeiger und Gerätelage, Stempel-Animation.
+- **Kundenkarte**: Begrüßung, Karte im Rangmaterial, QR mit Vollbild-Scanmodus (Bildschirm bleibt an), „Noch X Punkte bis Gold, etwa 2× Haarschnitt“, Rangleiter, Vorteile jetzt und im nächsten Rang, Besuchsverlauf. Neue Stempel und Aufstiege werden beim Öffnen gefeiert (lokal gemerkter Stand). Aktualisiert sich alle 15 Sekunden.
+- **Registrierung**: Name wird live auf die Karte geprägt.
+- **Team „Am Tresen“**: Sucher-Animation, Gast-Moment (wievielter Besuch, zuletzt wann), Leistungskacheln, Vorschau „Steigt heute auf“, Bestätigung mit Stempel.
+- **Inhaber**: Kennzahlen (Mitglieder, Besuche, Stammgäste, Aufstiege), Besuche der letzten 14 Tage, Rangverteilung, zuletzt gestempelt, neuer QR-Aufsteller. Plattformadmin wählt beim Anlegen eine Branchenvorlage.
+- **Server**: `viewCard` liefert `rankIndex`, `ladder`; Kundenkarte und Scan liefern `activity`; `GET /api/shops/:id/insights`; Branchenvorlagen in `rules.mjs` (`industry` beim Anlegen). Texte neutral.
+- **Verkaufsseite**: komplett code-gerendert, keine GPT-Bilder oder -Filme mehr. Hero mit wechselndem Kartenmaterial, Branchen-Umschalter, drei Momente, klickbare Demo im Handy, Materialfächer, Inhaber-Funktionen, Pakete ohne Preise, FAQ.
+- Alte Bilder, Filme und die Barlow-Schrift sind entfernt. Der Video-Range-Test nutzt jetzt eine kleine Testdatei (`test/fixtures/probe.mp4`).

@@ -1,164 +1,84 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, Check, CircleCheck, QrCode, RotateCcw, ScanLine, Scissors, Sparkles, Smartphone, WalletCards } from 'lucide-react';
-import { QrImage } from './ui.jsx';
-import './landing-demo.css';
+import React, { useEffect, useRef, useState } from 'react';
+import { CircleCheck, Plus, RotateCcw, Sparkles } from 'lucide-react';
+import { LoyaltyCard, Stamp, materialFor, materialNames } from './card.jsx';
 
-const steps = [
-  { title: 'Karte zeigen', description: 'Mika öffnet seine Karte und zeigt seinen persönlichen QR-Code.', icon: Smartphone },
-  { title: 'Leistung wählen', description: 'Das Shop-Team scannt die Karte und wählt den gebuchten Service.', icon: Scissors },
-  { title: 'Punkte buchen', description: 'Rangvio trägt die Punkte ein und aktualisiert den Rang.', icon: CircleCheck },
+export const ladder = [
+  { name: 'Member', goal: 5 },
+  { name: 'Bronze', goal: 6 },
+  { name: 'Silber', goal: 8 },
+  { name: 'Gold', goal: 10 },
+  { name: 'Obsidian', goal: null },
 ];
 
-const services = [
-  { id: 'cut', name: 'Haarschnitt', points: 4 },
-  { id: 'beard', name: 'Bartpflege', points: 2 },
-  { id: 'both', name: 'Haarschnitt & Bart', points: 6 },
-];
+const format = (value) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(value);
 
-const ranks = [
-  { name: 'Silber', target: 10, next: 'Gold', haircutDiscount: 5 },
-  { name: 'Gold', target: 12, next: 'Platin', haircutDiscount: 10 },
-];
+/** Klickbare Produktdemo: Du bist das Team, die Karte reagiert wie beim echten Gast. */
+export function LandingDemo({ industry }) {
+  const [state, setState] = useState({ rank: 1, points: 3, visits: 6, stamp: null, up: false });
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { setState({ rank: 1, points: 3, visits: 6, stamp: null, up: false }); }, [industry.id]);
+  const rank = ladder[state.rank];
+  const material = materialFor(state.rank, ladder.length, rank.name);
 
-const initialVisit = { step: 0, points: 6, rankIndex: 0, booking: null };
-
-function CustomerPreview({ points, rankIndex, step }) {
-  const rank = ranks[rankIndex];
-
-  return (
-    <figure className="rd-preview" data-step={step}>
-      <figcaption><WalletCards size={17} aria-hidden="true" /> Kundenkarte</figcaption>
-      <div className="rd-phone">
-        <div className="rd-phone-camera" aria-hidden="true" />
-        <div className="rd-phone-title">
-          <span className="rd-store-mark" aria-hidden="true"><Scissors size={15} /></span>
-          <span><strong>Studio Nord</strong><small>Mikas Treuekarte</small></span>
-        </div>
-        <div className={'rd-pass rd-pass-' + rank.name.toLowerCase()}>
-          <span>Dein Rang</span>
-          <strong className="rd-tier">{rank.name}</strong>
-          <div className="rd-pass-meta">
-            <span>Bis {rank.next}</span>
-            <strong>{points} / {rank.target}</strong>
-          </div>
-          <progress aria-label={`Punkte bis ${rank.next}`} value={points} max={rank.target} />
-        </div>
-        <div className="rd-phone-qr">
-          <QrImage value="rangvio-demo:studio-nord:mika-weber" label="QR-Code der Beispielkarte" />
-          {step === 1 && <i className="rd-scan-flash" aria-hidden="true" />}
-          <span>Beim Besuch vorzeigen</span>
-        </div>
-        <div className="rd-phone-benefit">
-          <Sparkles size={15} aria-hidden="true" /> {rank.haircutDiscount} % auf Haarschnitte
-        </div>
-      </div>
-    </figure>
-  );
-}
-
-export function LandingDemo({ allowMotion = true }) {
-  const [visit, setVisit] = useState(initialVisit);
-  const [selection, setSelection] = useState(services[0].id);
-  const actionHeading = useRef(null);
-  const moveFocus = useRef(false);
-  const inputName = useId();
-  const service = services.find((item) => item.id === selection);
-  const rank = ranks[visit.rankIndex];
-
-  useEffect(() => {
-    if (!moveFocus.current) return;
-    actionHeading.current?.focus({ preventScroll: true });
-    moveFocus.current = false;
-  }, [visit.step]);
-
-  function scanCard() {
-    moveFocus.current = true;
-    setVisit({ ...visit, step: 1 });
-  }
-
-  function bookVisit(event) {
-    event.preventDefault();
-    const points = visit.points + service.points;
-    const advanced = points >= rank.target;
-    const rankIndex = advanced ? 1 : 0;
-    moveFocus.current = true;
-    setVisit({
-      step: 2,
-      points: advanced ? 0 : points,
-      rankIndex,
-      booking: { name: service.name, points: service.points, advanced, rank: ranks[rankIndex].name },
+  function book(service) {
+    clearTimeout(timer.current);
+    setState((current) => {
+      const step = ladder[current.rank];
+      if (!step.goal) return { ...current, visits: current.visits + 1, stamp: { id: Date.now(), points: service.points }, up: false };
+      const total = current.points + service.points;
+      if (total >= step.goal) {
+        return { rank: current.rank + 1, points: 0, visits: current.visits + 1, stamp: { id: Date.now(), points: service.points }, up: true };
+      }
+      return { ...current, points: total, visits: current.visits + 1, stamp: { id: Date.now(), points: service.points }, up: false };
     });
+    navigator.vibrate?.(14);
+    timer.current = setTimeout(() => setState((current) => ({ ...current, stamp: null, up: false })), 2600);
   }
 
-  function reset() {
-    moveFocus.current = true;
-    setSelection(services[0].id);
-    setVisit(initialVisit);
-  }
-
+  const progress = rank.goal ? state.points / rank.goal : 1;
   return (
-    <section className="rangvio-demo" id="demo" aria-labelledby="rd-title" data-motion={allowMotion || undefined}>
-      <div className="rd-inner">
-        <header className="rd-heading">
-          <div>
-            <h2 id="rd-title">Ein Besuch bei Rangvio</h2>
-            <p>Du buchst einen Haarschnitt und siehst, was auf der Kundenkarte passiert.</p>
-          </div>
-          <span className="rd-demo-label"><span aria-hidden="true" /> Demo mit Beispieldaten</span>
-        </header>
-        <div className="rd-workspace">
-          <aside className="rd-steps" aria-label="Ablauf im Laden">
-            <ol>
-              {steps.map(({ title, description, icon: Icon }, index) => (
-                <li key={title} aria-current={index === visit.step ? 'step' : undefined}>
-                  <span className="rd-step-icon" aria-hidden="true">{index < visit.step ? <Check size={18} /> : <Icon size={18} />}</span>
-                  <div><strong>{title}</strong><p>{description}</p></div>
-                </li>
-              ))}
+    <div className="ld-demo">
+      <div className="ld-phone" aria-live="polite">
+        <div className="ld-phone-notch" aria-hidden="true" />
+        <div className="ld-phone-screen">
+          <p className="ld-phone-hello">Hallo,</p>
+          <p className="ld-phone-name serif">Mika<span className="ember">.</span></p>
+          <LoyaltyCard key={state.stamp?.id ?? 'card'} className={state.stamp ? 'lc-bump' : ''} shop={industry.shop} rank={rank.name}
+            material={material} tier={state.rank} holder="Mika Weber" meta={rank.goal ? `${format(state.points)} / ${rank.goal}` : materialNames[material]}>
+            {state.stamp && <Stamp note={state.up ? 'Aufstieg' : 'Punkte'}>+{format(state.stamp.points)}</Stamp>}
+          </LoyaltyCard>
+          <div className="ld-phone-panel">
+            {rank.goal ? <>
+              <p><strong>Noch {format(rank.goal - state.points)}</strong> bis {ladder[state.rank + 1].name}</p>
+              <div className="rc-meter"><i key={state.rank} style={{ '--p': progress }} /></div>
+            </> : <p><strong>Ganz oben.</strong> Obsidian ist der Gipfel.</p>}
+            <ol className="ld-phone-ladder">
+              {ladder.map((step, index) => <li key={step.name} data-state={index < state.rank ? 'done' : index === state.rank ? 'current' : 'next'}>{step.name}</li>)}
             </ol>
-          </aside>
-          <CustomerPreview points={visit.points} rankIndex={visit.rankIndex} step={visit.step} />
-          <div className="rd-barber">
-            <div className="rd-barber-header"><Scissors size={17} aria-hidden="true" /> Barber-Ansicht</div>
-            {visit.step === 0 && (
-              <div className="rd-scan">
-                <div className="rd-scan-frame" aria-hidden="true"><QrCode size={45} strokeWidth={1.45} /></div>
-                <h3 ref={actionHeading} tabIndex={-1}>Kundenkarte scannen</h3>
-                <p>Mika hält seine Karte bereit. Starte den Scan mit einem Klick.</p>
-                <button className="rd-action" type="button" onClick={scanCard}><ScanLine size={18} aria-hidden="true" /> Karte scannen</button>
-              </div>
-            )}
-            {visit.step === 1 && (
-              <form className="rd-booking" onSubmit={bookVisit}>
-                <div className="rd-recognized"><Check size={16} aria-hidden="true" /> Mika Weber · {rank.name}</div>
-                <h3 ref={actionHeading} tabIndex={-1} id="rd-booking-title">Leistung auswählen</h3>
-                <fieldset aria-labelledby="rd-booking-title">
-                  {services.map((item) => (
-                    <label key={item.id} className="rd-service">
-                      <input type="radio" name={inputName} value={item.id} checked={selection === item.id} onChange={() => setSelection(item.id)} />
-                      <span>{item.name}</span>
-                      <strong>+{item.points} P.</strong>
-                    </label>
-                  ))}
-                </fieldset>
-                <button className="rd-action" type="submit">{service.points} Punkte buchen <ArrowRight size={18} aria-hidden="true" /></button>
-              </form>
-            )}
-            {visit.step === 2 && (
-              <div className="rd-result">
-                <div className="rd-result-icon"><Check size={30} aria-hidden="true" /></div>
-                <h3 ref={actionHeading} tabIndex={-1}>{visit.booking.points} Punkte gebucht</h3>
-                <p>{visit.booking.name} für Mika Weber</p>
-                <div className="rd-result-detail">
-                  <strong>{visit.booking.advanced ? `Aufstieg auf ${visit.booking.rank}` : 'Karte aktualisiert'}</strong>
-                  <span>{visit.booking.advanced ? 'Die Punkte für den nächsten Rang zählen ab null.' : 'Mikas aktueller Stand ist auf der Karte sichtbar.'}</span>
-                </div>
-                <button className="rd-reset" type="button" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Demo neu starten</button>
-              </div>
-            )}
           </div>
+          {state.up && <div className="ld-phone-up" key={'up' + state.rank}><Sparkles size={16} /> Aufgestiegen zu <strong>{rank.name}</strong></div>}
         </div>
       </div>
-    </section>
+      <div className="ld-counter">
+        <span className="kicker">Du bist das Team</span>
+        <h3>Tipp an, was heute <em className="serif">dran</em> war.</h3>
+        <p>{state.visits}. Besuch von Mika bei {industry.shop}. Jede Leistung bringt Punkte, die Karte reagiert sofort.</p>
+        <div className="ld-services">
+          {industry.services.map((service) => (
+            <button key={service.name} type="button" className="tm-service" onClick={() => book(service)}>
+              <span className="tm-service-check" aria-hidden="true"><Plus size={18} /></span>
+              <strong>{service.name}</strong>
+              <span className="tm-service-points">+{format(service.points)}</span>
+              <small>Punkte</small>
+            </button>
+          ))}
+        </div>
+        <div className="ld-counter-foot">
+          <span><CircleCheck size={16} aria-hidden="true" /> Rabatte je Rang greifen automatisch</span>
+          <button type="button" className="button subtle" onClick={() => setState({ rank: 1, points: 3, visits: 6, stamp: null, up: false })}><RotateCcw size={15} />Zurücksetzen</button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -9,9 +9,13 @@ import { start } from '../server/index.mjs';
 test('Rangvio serves the browser app and the full shop and card workflow', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'rangvio-test-'));
   let instance;
+  const probe = new URL('../dist/assets/test-probe.mp4', import.meta.url);
+  await mkdir(new URL('../dist/assets/', import.meta.url), { recursive: true });
+  await copyFile(new URL('./fixtures/probe.mp4', import.meta.url), probe);
   t.after(async () => {
     await instance?.close();
     await rm(dataDir, { recursive: true, force: true });
+    await rm(probe, { force: true });
   });
   instance = await start({ env: { NODE_ENV: 'test', RANGVIO_DATA_DIR: dataDir }, demo: true, port: 0 });
   const base = `http://127.0.0.1:${instance.server.address().port}`;
@@ -34,8 +38,8 @@ test('Rangvio serves the browser app and the full shop and card workflow', async
   assert.match(html, /Rangvio/);
   const bundle = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
   assert.equal((await fetch(base + bundle)).status, 200);
-  await t.test('Hero video supports playback probes, seeking, and partial downloads', async () => {
-    const url = `${base}/assets/rangvio-hero-motion.mp4`;
+  await t.test('Videos support playback probes, seeking, and partial downloads', async () => {
+    const url = `${base}/assets/test-probe.mp4`;
     const full = await fetch(url);
     assert.equal(full.status, 200);
     assert.equal(full.headers.get('content-type'), 'video/mp4');
