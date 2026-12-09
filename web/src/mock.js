@@ -331,6 +331,19 @@ function handle(state, method, path, body) {
     if (user.role === 'barber') fail(403, 'Du hast dafür keine Berechtigung.');
     return { insights: insights(state, shop) };
   }
+  if (c === 'demo-rank') {
+    open(state, shop);
+    const customer = byQr(state, shop, body.qrCode);
+    const rank = shop.program.ranks.find((entry) => entry.id === body.rankId) ?? fail(400, 'Wähle einen Rang.');
+    const best = Math.max(0, ...shop.program.services.filter((service) => service.active).map((service) => service.points));
+    const at = Date.now();
+    customer.rankId = rank.id;
+    customer.points = body.nearUp === true && rank.pointsRequired !== null ? Math.max(0, rank.pointsRequired - best) : 0;
+    customer.enteredAt = at;
+    customer.expiryAt = rank.expiryDays ? at + rank.expiryDays * DAY : null;
+    customer.revision += 1;
+    return { card: viewCard(state, customer, false) };
+  }
   if (c === 'sample') return handle(state, 'POST', `/demo/shops/${shop.slug}/card`, {});
   void e;
   fail(405, 'Diese Aktion ist hier nicht verfügbar.');

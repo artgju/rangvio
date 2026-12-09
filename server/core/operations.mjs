@@ -1,9 +1,9 @@
 import { emailAddress, passwordHash, viewUser } from './auth.mjs';
 import {
-  advanceRank, audit, bumpAll, bumpShop, createCard, createCustomer, createShop, createStaff, currentCard,
+  advanceRank, audit, bumpAll, bumpCustomer, bumpShop, createCard, createCustomer, createShop, createStaff, currentCard,
   customerByQr, platformActive, refreshRank, refreshShopRanks, requireShop, verifyActive, viewCard,
 } from './model.mjs';
-import { ApiError, boolean, industries, invalid, standardProgram, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
+import { ApiError, boolean, expiryFor, industries, invalid, standardProgram, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
 
 const own = (value, key) => Object.hasOwn(value, key);
 
@@ -411,6 +411,29 @@ export function createOperations(db, { clock, demo }) {
           })),
         },
       };
+    },
+
+    /** Nur im Demo-Betrieb: setzt den Rang einer Karte, damit ein Aufstieg beliebig oft gezeigt werden kann. */
+    async demoRank(user, id, input) {
+      if (!demo) throw new ApiError(404, 'Diese Ansicht ist nicht verfügbar.');
+      shopStaff(user, id, true);
+      const qrCode = codeOf(input.qrCode);
+      const nearUp = input.nearUp === true;
+      return db.tx(async (tx) => {
+        const shop = await requireShop(tx, id, true);
+        const customer = await customerByQr(tx, id, qrCode);
+        const rank = shop.program.ranks.find((entry) => entry.id === input.rankId);
+        if (!rank) invalid('Wähle einen Rang.');
+        const best = Math.max(0, ...shop.program.services.filter((service) => service.active).map((service) => service.points));
+        const points = nearUp && rank.pointsRequired !== null ? Math.max(0, rank.pointsRequired - best) : 0;
+        const now = clock();
+        const updated = await tx.one(
+          'UPDATE customers SET rank_id = $3, points = $4, entered_rank_at = $5, expiry_at = $6 WHERE id = $1 AND shop_id = $2 RETURNING *',
+          [customer.id, shop.id, rank.id, points, now.toISOString(), expiryFor(rank, now)?.toISOString() ?? null],
+        );
+        await bumpCustomer(tx, customer.id, now);
+        return { card: { ...viewCard(await currentCard(tx, customer.id), updated, shop, false), activity: await activity(tx, shop.id, customer.id) } };
+      });
     },
 
     async sample(user, id) {

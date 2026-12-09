@@ -390,6 +390,17 @@ input[type='checkbox'] { accent-color: var(--ember); width: 18px; height: 18px; 
 .tm-guest-copy h2 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.045em; }
 .tm-guest-copy p { color: var(--muted); }
 .tm-guest-copy p strong { color: var(--paper); }
+.tm-demo-rank { display: grid; gap: 10px; margin-top: 18px; padding: 12px 14px; border: 1px dashed rgba(214,185,140,.32); border-radius: 14px; background: rgba(214,185,140,.04); }
+.tm-demo-rank-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--muted); }
+.tm-demo-rank-head span { display: inline-flex; gap: 7px; align-items: center; }
+.tm-demo-rank-head strong { color: var(--ember); text-transform: uppercase; letter-spacing: .12em; font-size: 11px; }
+.tm-demo-rank-head label { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+.tm-demo-rank-head input { accent-color: var(--ember); width: 16px; height: 16px; }
+.tm-demo-rank-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-demo-rank-chips button { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(244,240,232,.14); background: transparent; color: var(--paper); font: inherit; font-size: 13px; cursor: pointer; transition: background .2s, border-color .2s, transform .2s var(--spring); }
+.tm-demo-rank-chips button:hover:not(:disabled) { border-color: rgba(214,185,140,.6); transform: translateY(-1px); }
+.tm-demo-rank-chips button[aria-pressed="true"] { background: var(--ember); border-color: var(--ember); color: #0d0c0f; font-weight: 600; }
+.tm-demo-rank-chips button:disabled { opacity: .5; cursor: default; }
 @keyframes float-in { from { opacity: 0; transform: translateY(24px) rotateX(16deg); } }
 .tm-services-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); padding-top: 20px; }
 .tm-services-head h3 { font-size: 20px; }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, ChevronRight, CircleCheck, KeyRound, Plus, ScanLine, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronRight, CircleCheck, KeyRound, Plus, RotateCcw, ScanLine, Sparkles, X } from 'lucide-react';
 import { api, cardHref, pointLabel, requestId, shopPath } from './api.js';
 import { Button, CopyField, DemoCardLink, Field, Notice, newTab } from './ui.jsx';
 import { LoyaltyCard, Stamp, materialFor } from './card.jsx';
@@ -142,7 +142,27 @@ function Recovery({ shop }) {
   );
 }
 
-function BookingConfirmation({ booking, card, onReset }) {
+function DemoRank({ card, busy, onPick }) {
+  const [nearUp, setNearUp] = useState(true);
+  const ladder = card.ladder ?? [];
+  if (ladder.length < 2) return null;
+  return (
+    <div className="tm-demo-rank">
+      <div className="tm-demo-rank-head">
+        <span><RotateCcw size={15} /><strong>Demo</strong> Rang setzen</span>
+        <label><input type="checkbox" checked={nearUp} onChange={(event) => setNearUp(event.target.checked)} />Kurz vor Aufstieg</label>
+      </div>
+      <div className="tm-demo-rank-chips">
+        {ladder.map((rank, index) => (
+          <button key={rank.id} type="button" disabled={busy} aria-pressed={index === card.rankIndex}
+            onClick={() => onPick(rank.id, nearUp && index < ladder.length - 1)}>{rank.name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BookingConfirmation({ booking, card, onReset, replay = null, busy = false }) {
   const advanced = booking.previousRank !== booking.rank;
   const ladder = card?.ladder ?? [];
   const index = card?.rankIndex ?? 0;
@@ -159,6 +179,7 @@ function BookingConfirmation({ booking, card, onReset }) {
         <p>{pointLabel(booking.pointsEarned)} Punkte für {booking.services?.map((service) => service.name).join(' + ') || 'diesen Besuch'}.
           {advanced ? ' Sag es ihm. Das ist sein Moment. Die Punkte im neuen Rang starten bei null.' : ' Die Karte des Gasts aktualisiert sich von selbst.'}</p>
         <Button className="large" onClick={onReset}><ScanLine size={19} />Nächster Gast</Button>
+        {replay && <Button variant="outline" className="large" busy={busy} onClick={replay}><RotateCcw size={18} />Aufstieg nochmal zeigen</Button>}
       </div>
     </section>
   );
@@ -194,6 +215,23 @@ export function Barber({ shop, platformActive, embedded = false, demo = false })
       const { card } = await api(shopPath(shop.id) + '/scan', { method: 'POST', body: { qrCode: code.trim() } });
       navigator.vibrate?.(20);
       setFound({ card, code: code.trim() });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setDemoRank(rankId, nearUp) {
+    if (!found) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { card } = await api(shopPath(shop.id) + '/demo-rank', { method: 'POST', body: { qrCode: found.code, rankId, nearUp } });
+      setFound({ ...found, card: { ...card, activity: card.activity ?? found.card.activity } });
+      setReceipt(null);
+      setSelected([]);
+      submission.current = null;
     } catch (err) {
       setError(err.message);
     } finally {
@@ -244,11 +282,16 @@ export function Barber({ shop, platformActive, embedded = false, demo = false })
       </nav>
       {blockMessage ? <Notice tone="info">{blockMessage}</Notice> :
         view === 'recovery' ? <Recovery shop={shop} /> :
-          receipt ? <BookingConfirmation booking={receipt.booking} card={receipt.card} onReset={() => reset(true)} /> :
+          receipt ? <BookingConfirmation booking={receipt.booking} card={receipt.card} onReset={() => reset(!demo)}
+            replay={demo && receipt.booking.previousRank !== receipt.booking.rank ? () => {
+              const previous = receipt.card.ladder?.find((rank) => rank.name === receipt.booking.previousRank);
+              if (previous) setDemoRank(previous.id, true);
+            } : null} busy={busy} /> :
             found ? (
               <section className="panel tm-booking">
                 <Button variant="subtle" className="tm-back" disabled={busy} onClick={() => reset()}><ArrowLeft size={16} />Andere Karte</Button>
                 <CustomerSummary card={found.card} />
+                {demo && <DemoRank card={found.card} busy={busy} onPick={setDemoRank} />}
                 <div className="tm-services-head"><h3>Was war heute dran?</h3><small>Mehrfachauswahl möglich</small></div>
                 <div className="tm-services">
                   {eligible.map((service) => {

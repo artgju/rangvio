@@ -173,6 +173,11 @@ test('Rangvio serves the browser app and the full shop and card workflow', async
   assert.equal((await json(`${shopApi}/scan`, { method: 'POST', cookie: barberA, body: scan })).payload.card.activity.visits, 1);
   await json(`${shopApi}/insights`, { cookie: barberA, expected: 403 });
   await json(`${shopApi}/insights`, { cookie: barberB, expected: 403 });
+  const top = shop.ranks.at(-2);
+  const reset = (await json(`${shopApi}/demo-rank`, { method: 'POST', cookie: barberA, body: { ...scan, rankId: top.id, nearUp: true } })).payload.card;
+  assert.equal(reset.rank.name, top.name);
+  assert.ok(reset.points > 0 && reset.points < top.pointsRequired);
+  await json(`${shopApi}/demo-rank`, { method: 'POST', cookie: barberB, body: { ...scan, rankId: top.id }, expected: 403 });
   const { insights } = (await json(`${shopApi}/insights`, { cookie: admin })).payload;
   assert.ok(insights.members >= 2);
   assert.ok(insights.visits30 >= 2);
@@ -184,7 +189,7 @@ test('Rangvio serves the browser app and the full shop and card workflow', async
   const replacement = recovery.payload.card;
   assert.notEqual(replacement.token, card.token);
   assert.notEqual(replacement.qrCode, card.qrCode);
-  assert.equal(replacement.points, booked.card.points);
+  assert.equal(replacement.points, reset.points);
   await json(oldCardUrl, { expected: [404, 410] });
   await json(`${shopApi}/scan`, { method: 'POST', cookie: barberA, body: scan, expected: [404, 410] });
 });

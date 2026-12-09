@@ -5,7 +5,7 @@ import { createOperations } from './operations.mjs';
 import { ApiError, record } from './rules.mjs';
 import { createWalletState } from './wallet-state.mjs';
 
-const settings = /^\/api\/shops\/([a-f0-9-]{36})(?:\/(program|staff|scan|visits|recover|insights|sample))?$/u;
+const settings = /^\/api\/shops\/([a-f0-9-]{36})(?:\/(program|staff|scan|visits|recover|insights|demo-rank|sample))?$/u;
 const staffSettings = /^\/api\/shops\/([a-f0-9-]{36})\/staff\/([a-f0-9-]{36})$/u;
 const landing = /^\/api\/public\/shops\/([a-z0-9-]{2,64})(?:\/(register))?$/u;
 const cardRoute = /^\/api\/public\/cards\/([a-zA-Z0-9_-]{32})$/u;
@@ -155,6 +155,7 @@ export async function createCore({
             if (user) limit(req, 'recovery', 12, 60_000, user.id);
             result = await actions.recover(user, id, input);
           }
+          if (section === 'demo-rank' && method === 'POST') result = await actions.demoRank(user, id, input);
           if (section === 'insights' && method === 'GET') result = await actions.insights(user, id);
           if (section === 'sample' && method === 'GET') result = await actions.sample(user, id);
         }
