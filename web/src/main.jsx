@@ -9,7 +9,7 @@ import { Management } from './admin.jsx';
 import { Barber } from './barber.jsx';
 import './style.css';
 
-const roles = { admin: 'Plattformadmin', owner: 'Shopinhaber', barber: 'Barber' };
+const roles = { admin: 'Plattform', owner: 'Inhaber', barber: 'Team' };
 
 function Workspace({ session, setSession }) {
   const [shops, setShops] = useState(null);

@@ -6,12 +6,90 @@ import {
 import { api, registrationHref, registrationUrl, requestId, segment, shopPath } from './api.js';
 import { Button, Chip, CopyField, DemoCardLink, Dialog, Field, Loading, Notice, QrImage, Toggle } from './ui.jsx';
 import { Barber } from './barber.jsx';
+import { Insignia } from './card.jsx';
+
+const industries = [
+  ['barber', 'Barbershop', 'Haarschnitt, Bart, Wäsche'],
+  ['beauty', 'Beauty', 'Behandlung, Nägel, Pflege'],
+  ['cafe', 'Café und Bäckerei', 'Kaffee, Frühstück, Kuchen'],
+  ['restaurant', 'Restaurant', 'Hauptgericht, Mittag, Getränk'],
+  ['fitness', 'Studio und Kurse', 'Kurs, Training, Shake'],
+  ['retail', 'Einzelhandel', 'Einkauf, Service, Zubehör'],
+];
+
+const dayLabel = (day) => new Intl.DateTimeFormat('de-DE', { weekday: 'narrow' }).format(new Date(day + 'T12:00:00Z'));
+const timeAgo = (value) => {
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
+  if (minutes < 1) return 'gerade eben';
+  if (minutes < 60) return `vor ${minutes} Min.`;
+  if (minutes < 1440) return `vor ${Math.round(minutes / 60)} Std.`;
+  return new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(new Date(value));
+};
+const number = (value) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
+
+function Insights({ shop }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    api(shopPath(shop.id) + '/insights', { signal: controller.signal })
+      .then(({ insights }) => setData(insights))
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
+    return () => controller.abort();
+  }, [shop.id]);
+  if (error) return <Notice>{error}</Notice>;
+  if (!data) return <div className="kpis">{[0, 1, 2, 3].map((key) => <div key={key} className="kpi"><span>&nbsp;</span><strong className="qr-placeholder" style={{ height: 40, aspectRatio: 'auto', width: '60%' }} /></div>)}</div>;
+  const peak = Math.max(1, ...data.daily.map((day) => day.visits));
+  const most = Math.max(1, ...data.ranks.map((rank) => rank.members));
+  return (
+    <div className="insights">
+      <div className="kpis">
+        <div className="kpi"><span>Mitglieder</span><strong>{number(data.members)}</strong><small>Karten im Umlauf</small></div>
+        <div className="kpi"><span>Besuche</span><strong>{number(data.visits30)}</strong><small>letzte 30 Tage</small></div>
+        <div className="kpi"><span>Stammgäste</span><strong>{number(data.regulars30)}</strong><small>kamen in 30 Tagen</small></div>
+        <div className="kpi hot"><span>Aufstiege</span><strong>{number(data.rankUps30)}</strong><small>letzte 30 Tage</small></div>
+      </div>
+      <div className="insight-grid">
+        <section className="panel">
+          <div className="panel-heading"><div><h2>Besuche</h2><p>Die letzten 14 Tage</p></div></div>
+          <div className="bars" role="img" aria-label={'Besuche pro Tag: ' + data.daily.map((day) => day.visits).join(', ')}>
+            {data.daily.map((day, index) => (
+              <div className="bar" key={day.day}><span><i className={day.visits ? '' : 'zero'} style={{ height: `${Math.max(3, day.visits / peak * 100)}%`, animationDelay: `${index * 30}ms` }} title={`${day.visits} Besuche`} /></span><small>{dayLabel(day.day)}</small></div>
+            ))}
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-heading"><div><h2>Rangverteilung</h2><p>Wer steht wo?</p></div></div>
+          <div className="ladder-stats">
+            {[...data.ranks].map((rank, index) => ({ ...rank, index })).reverse().map((rank) => (
+              <div className="ladder-stat" key={rank.id}>
+                <Insignia tier={rank.index} size={18} />
+                <div className="ladder-stat-bar"><i data-zero={rank.members ? undefined : ''} style={{ width: `${rank.members / most * 100}%` }} /><span>{rank.name}</span></div>
+                <strong>{number(rank.members)}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <section className="panel">
+        <div className="panel-heading"><div><h2>Zuletzt gestempelt</h2><p>Live aus deinem Shop</p></div></div>
+        {data.recent.length ? <ul className="feed">{data.recent.map((entry) => (
+          <li key={entry.bookedAt + entry.name}>
+            <span className="avatar" aria-hidden="true">{entry.name.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join('').toLocaleUpperCase('de-DE')}</span>
+            <span><strong>{entry.name}{entry.rankUp && <span className="up">↑ {entry.rankUp}</span>}</strong><small>{entry.services.join(' + ')} · {timeAgo(entry.bookedAt)}</small></span>
+            <span className="points">+{number(entry.points)}</span>
+          </li>
+        ))}</ul> : <p className="fine">Noch keine Besuche. Der erste Stempel ist der schönste.</p>}
+      </section>
+    </div>
+  );
+}
 
 function DashboardHeading({ shop, admin }) {
   return (
     <div className="workspace-heading">
-      <span className="eyebrow">{admin ? 'Plattformverwaltung' : 'Mein Barbershop'}</span>
-      <h1>{shop ? shop.name : 'Barbershops'}</h1>
+      <span className="eyebrow">{admin ? 'Plattform' : 'Dein Shop'}</span>
+      <h1>{shop ? shop.name : 'Shops'}</h1>
       {shop && <div className="shop-chips"><Chip tone={shop.tier === 'premium' ? 'blue' : 'neutral'}>{shop.tier === 'premium' ? 'Premium' : 'Standard'}</Chip><Chip tone={shop.active ? 'green' : 'neutral'}>{shop.active ? 'Aktiv' : 'Pausiert'}</Chip></div>}
     </div>
   );
@@ -47,15 +125,24 @@ function ShopCreate({ onClose, onCreated }) {
   }
 
   return (
-    <Dialog title="Barbershop anlegen" onClose={onClose}>
+    <Dialog title="Shop anlegen" onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <Notice>{error}</Notice>
         <Field label="Name des Shops"><input name="name" value={name} onChange={updateName} required maxLength={100} autoFocus /></Field>
         <Field label="Adresse der Registrierungsseite" hint="Der Teil nach /s/. Kleinbuchstaben, Zahlen und Bindestriche.">
           <input name="slug" value={slug} onChange={(event) => { setSlug(event.target.value); setSlugChanged(true); }} required minLength={3} maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" spellCheck="false" />
         </Field>
+        <fieldset className="industry-picker">
+          <legend>Branche</legend>
+          {industries.map(([id, label, example]) => (
+            <label key={id} className="industry-option">
+              <input type="radio" name="industry" value={id} defaultChecked={id === 'barber'} />
+              <span><strong>{label}</strong><small>{example}</small></span>
+            </label>
+          ))}
+        </fieldset>
         <Field label="Paket"><select name="tier"><option value="standard">Standard</option><option value="premium">Premium</option></select></Field>
-        <p className="fine">Der Shop startet mit einer Vorlage. Du kannst ihn aktivieren, sobald alles eingerichtet ist.</p>
+        <p className="fine">Der Shop startet mit der Vorlage seiner Branche. Du kannst ihn aktivieren, sobald alles eingerichtet ist.</p>
         <div className="dialog-actions"><Button variant="outline" onClick={onClose}>Abbrechen</Button><Button type="submit" busy={busy}><Plus size={18} />Shop anlegen</Button></div>
       </form>
     </Dialog>
@@ -122,7 +209,7 @@ function ShopSettings({ shop, onChange }) {
   }
   return (
     <section className="panel">
-      <div className="panel-heading"><span className="section-icon"><Settings2 size={21} /></span><div><h2>Shop-Einstellungen</h2><p>Paket, Verfügbarkeit und Rechte des Shopinhabers.</p></div></div>
+      <div className="panel-heading"><span className="section-icon"><Settings2 size={21} /></span><div><h2>Shop-Einstellungen</h2><p>Paket, Verfügbarkeit und Rechte des Inhabers.</p></div></div>
       <form onSubmit={save} className="stack">
         <div className="row-fields">
           <Field label="Name des Shops"><input value={name} onChange={update(setName)} maxLength={100} required /></Field>
@@ -132,7 +219,7 @@ function ShopSettings({ shop, onChange }) {
           }}><option value="standard">Standard</option><option value="premium">Premium</option></select></Field>
         </div>
         <Toggle label="Shop freigeben" description="Aktive Shops können Kunden registrieren und Besuche buchen." checked={active} onChange={update(setActive)} />
-        <Toggle label="Shopinhaber darf Bonusregeln bearbeiten" description={tier === 'premium' ? 'Du kannst seine Einstellungen weiterhin pflegen.' : 'Verfügbar mit Premium.'} checked={selfManage} onChange={update(setSelfManage)} disabled={tier !== 'premium'} />
+        <Toggle label="Inhaber darf Bonusregeln bearbeiten" description={tier === 'premium' ? 'Du kannst seine Einstellungen weiterhin pflegen.' : 'Verfügbar mit Premium.'} checked={selfManage} onChange={update(setSelfManage)} disabled={tier !== 'premium'} />
         <Notice>{error}</Notice>
         {saved && <Notice tone="success">Shop-Einstellungen gespeichert.</Notice>}
         <div className="panel-actions"><Button type="submit" busy={busy} disabled={!dirty}><Check size={17} />Speichern</Button></div>
@@ -146,12 +233,12 @@ function RegistrationPoster({ shop }) {
   const url = registrationUrl(shop.slug);
   return (
     <section className="panel qr-panel">
-      <div className="panel-heading"><span className="section-icon"><QrCode size={21} /></span><div><h2>Registrierung im Shop</h2><p>Platziere den QR-Code an der Kasse oder im Wartebereich.</p></div></div>
+      <div className="panel-heading"><span className="section-icon"><QrCode size={21} /></span><div><h2>QR-Aufsteller</h2><p>Für Kasse, Tresen oder Wartebereich. Darüber holen sich Gäste ihre Karte.</p></div></div>
       <div className="qr-poster">
         <span>{shop.name}</span>
-        <strong>Deine digitale Treuekarte</strong>
+        <strong>Werde <em>Stammgast</em>.</strong>
         <QrImage value={url} label={'QR-Code zur Registrierung bei ' + shop.name} />
-        <p>Mit der Handykamera scannen und Punkte sammeln.</p>
+        <p>Kamera drauf. Karte holen. Bei jedem Besuch Punkte sammeln.</p>
       </div>
       <div className="poster-controls">
         {!shop.active && <Notice tone="info">Die Registrierung öffnet, sobald der Shop aktiv ist.</Notice>}
@@ -459,12 +546,12 @@ function Team({ shop, admin, platformActive }) {
   return (
     <div className="workspace-grid team-grid">
       <section className="panel">
-        <div className="panel-heading"><span className="section-icon"><UsersRound size={21} /></span><div><h2>Shopzugänge</h2><p>Personen mit Zugriff auf diesen Barbershop.</p></div></div>
+        <div className="panel-heading"><span className="section-icon"><UsersRound size={21} /></span><div><h2>Shopzugänge</h2><p>Personen mit Zugriff auf diesen Shop.</p></div></div>
         {!users && !error && <Loading />}
         {users?.length === 0 && <p className="fine">Hier sind noch keine Zugänge angelegt.</p>}
         <ul className="team-list">{users?.map((user) => <li key={user.id}>
           <span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span>
-          <span>{user.email}<small>{user.role === 'owner' ? 'Shopinhaber' : 'Barber'}{user.active === false && ' · Gesperrt'}</small></span>
+          <span>{user.email}<small>{user.role === 'owner' ? 'Inhaber' : 'Team'}{user.active === false && ' · Gesperrt'}</small></span>
           {canManage && (admin || user.role === 'barber') && <Button variant="outline" className="icon-button" onClick={() => { setSaved(false); setEditing(user); }} aria-label={'Zugang bearbeiten: ' + user.email}><Settings2 size={18} /></Button>}
         </li>)}</ul>
       </section>
@@ -474,7 +561,7 @@ function Team({ shop, admin, platformActive }) {
           <Notice>{error}</Notice>
           {saved && <Notice tone="success">Zugang angelegt.</Notice>}
           <Field label="E-Mail"><input name="email" type="email" autoComplete="off" maxLength={254} required /></Field>
-          {admin ? <Field label="Rolle"><select name="role"><option value="barber">Barber</option><option value="owner">Shopinhaber</option></select></Field> : <input type="hidden" name="role" value="barber" />}
+          {admin ? <Field label="Rolle"><select name="role"><option value="barber">Team</option><option value="owner">Inhaber</option></select></Field> : <input type="hidden" name="role" value="barber" />}
           <Field label="Passwort" hint="Mindestens zwölf Zeichen."><input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></Field>
           {!canManage && <Notice tone="info">Zugänge können bearbeitet werden, sobald dein Shop verfügbar ist.</Notice>}
           <Button type="submit" busy={busy} disabled={!users || !canManage}><Plus size={17} />Zugang anlegen</Button>
@@ -513,7 +600,7 @@ export function Management({ session, shops, onShopChange, onPlatformChange }) {
   return (
     <div className="management">
       <aside className="sidebar">
-        <div className="sidebar-title"><Store size={18} /><strong>{admin ? 'Barbershops' : 'Mein Shop'}</strong>{admin && <Button variant="subtle" className="icon-button" aria-label="Neuen Shop anlegen" onClick={() => leave(() => setCreating(true))}><Plus size={20} /></Button>}</div>
+        <div className="sidebar-title"><Store size={18} /><strong>{admin ? 'Shops' : 'Dein Shop'}</strong>{admin && <Button variant="subtle" className="icon-button" aria-label="Neuen Shop anlegen" onClick={() => leave(() => setCreating(true))}><Plus size={20} /></Button>}</div>
         <div className="sidebar-shops">
           {shops.map((item) => <button className="shop-item" type="button" key={item.id} aria-pressed={shop?.id === item.id} onClick={() => { if (shop?.id !== item.id) leave(() => { setShopId(item.id); setTab('summary'); }); }}>
             <span className="shop-glyph">{item.name.trim().slice(0, 1).toLocaleUpperCase('de-DE')}</span>
@@ -534,10 +621,11 @@ export function Management({ session, shops, onShopChange, onPlatformChange }) {
         {shop ? (
           <>
             <nav className="mode-nav management-nav" aria-label="Shopverwaltung">
-              {[...sections, ...(!admin ? [['visits', 'Im Shop', ScanLine]] : [])].map(([id, label, Icon]) => (
+              {[...sections, ...(!admin ? [['visits', 'Am Tresen', ScanLine]] : [])].map(([id, label, Icon]) => (
                 <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { if (tab !== id) leave(() => setTab(id)); }}><Icon size={17} />{label}</button>
               ))}
             </nav>
+            {tab === 'summary' && <Insights key={'insights-' + shop.id} shop={shop} />}
             {tab === 'summary' && <div className="workspace-grid">
               {admin ? <ShopSettings key={shop.id} shop={shop} onChange={onShopChange} /> : <section className="panel owner-about">
                 <div className="panel-heading"><span className="section-icon"><ShieldCheck size={22} /></span><div><h2>Dein Bonusprogramm</h2><p>{editable ? 'Du kannst Regeln und Vorteile für deinen Shop anpassen.' : 'Du kannst die Regeln deines Shops jederzeit einsehen.'}</p></div></div>
@@ -549,7 +637,7 @@ export function Management({ session, shops, onShopChange, onPlatformChange }) {
             {tab === 'team' && <Team key={shop.id} shop={shop} admin={admin} platformActive={session.platformActive} />}
             {tab === 'visits' && <Barber key={shop.id} shop={shop} platformActive={session.platformActive} embedded />}
           </>
-        ) : <section className="panel empty-state"><span className="section-icon"><Store size={23} /></span><h2>{admin ? 'Dein erster Barbershop' : 'Kein Shop zugewiesen'}</h2><p>{admin ? 'Lege einen Shop an, um seine Treuekarte und Zugänge einzurichten.' : 'Wende dich an die Plattformverwaltung.'}</p>{admin && <Button onClick={() => setCreating(true)}><Plus size={17} />Shop anlegen</Button>}</section>}
+        ) : <section className="panel empty-state"><span className="section-icon"><Store size={23} /></span><h2>{admin ? 'Dein erster Shop' : 'Kein Shop zugewiesen'}</h2><p>{admin ? 'Lege einen Shop an, um seine Treuekarte und Zugänge einzurichten.' : 'Wende dich an die Plattformverwaltung.'}</p>{admin && <Button onClick={() => setCreating(true)}><Plus size={17} />Shop anlegen</Button>}</section>}
         {creating && <ShopCreate onClose={() => setCreating(false)} onCreated={(created) => { onShopChange(created); setShopId(created.id); setTab('summary'); setCreating(false); }} />}
       </main>
     </div>

@@ -139,7 +139,10 @@ export function viewCard(card, customer, shop, revealToken = true) {
     points: customer.points / 100,
     nextRank: next ? { name: next.name } : null,
     rankIndex: index,
-    ladder: shop.program.ranks.map((rank) => ({ id: rank.id, name: rank.name })),
+    ladder: shop.program.ranks.map((rank) => {
+      const { id, name, discounts } = viewRank(rank);
+      return { id, name, discounts };
+    }),
     expiryAt: customer.expiry_at ? new Date(customer.expiry_at).toISOString() : null,
     revision: card.revision,
     services: viewServices(shop.program.services.filter((service) => service.active)),

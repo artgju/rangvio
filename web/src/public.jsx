@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { api, demoCustomerHref } from './api.js';
 import { Brand, Button, Field, Footer, Notice } from './ui.jsx';
+import { LoyaltyCard } from './card.jsx';
 import './access.css';
 
 function AccessHeader() {
@@ -17,7 +18,7 @@ function AccessHeader() {
 
 export { CustomerCard, Registration } from './customer.jsx';
 
-const demoRoles = { admin: 'Plattformadmin', owner: 'Shopinhaber', barber: 'Barber' };
+const demoRoles = { admin: 'Plattform', owner: 'Inhaber', barber: 'Team' };
 
 export function Login({ session, onSession }) {
   const [email, setEmail] = useState('');
@@ -40,18 +41,22 @@ export function Login({ session, onSession }) {
     }
   }
   return (
-    <div className="access-page" style={{ '--access-art': `url("${import.meta.env.BASE_URL}assets/rangvio-pass.webp")` }}>
+    <div className="access-page grain">
       <AccessHeader />
       <main id="main" className="access-main">
-        <header className="access-hero">
-          <div className="access-frame">
-            <h1>Shop-Login<span aria-hidden="true">.</span></h1>
+        <div className="access-stage" aria-hidden="true">
+          <div className="access-deck">
+            <LoyaltyCard className="access-card access-card-3" shop="Dein Shop" rank="Gold" material="gold" tier={3} holder="Stammgast" meta="Nr. 0412" interactive={false} />
+            <LoyaltyCard className="access-card access-card-2" shop="Dein Shop" rank="Silber" material="silver" tier={2} holder="Stammgast" meta="Nr. 0388" interactive={false} />
+            <LoyaltyCard className="access-card access-card-1" shop="Dein Shop" rank="Obsidian" material="obsidian" tier={4} holder="Stammgast" meta="Nr. 0001" />
           </div>
-        </header>
-        <div className="access-frame access-panels">
+          <p className="access-quote">„Jeder Besuch <em className="serif">zählt</em>.“</p>
+        </div>
+        <div className="access-panels">
           <section className="access-signin" aria-labelledby="signin-title">
-            <h2 id="signin-title">Team anmelden</h2>
-            <p>Öffne deinen Arbeitsbereich mit deinen Zugangsdaten.</p>
+            <span className="kicker">Shop-Login</span>
+            <h1 id="signin-title">Willkommen <em className="serif">zurück</em>.</h1>
+            <p>Für Inhaber und Team. Melde dich an und leg los.</p>
             <form className="stack" onSubmit={login}>
               <Notice>{error}</Notice>
               <Field label="E-Mail"><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>

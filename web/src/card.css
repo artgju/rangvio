@@ -1,0 +1,132 @@
+/* Die Rangvio-Karte: das Heldenobjekt. Material folgt dem Rang. */
+.lc-scene {
+  container-type: inline-size;
+  perspective: 1400px;
+  width: 100%;
+}
+
+.lc {
+  --c1: #2b292f; --c2: #141317; --c3: #232127; --fg: #f4f0e8; --fg-soft: rgba(244, 240, 232, .62);
+  --foil: rgba(255, 255, 255, .18); --rim: rgba(255, 255, 255, .12); --glow: rgba(255, 74, 28, 0);
+  position: relative;
+  aspect-ratio: 1.586;
+  border-radius: 5.4cqw;
+  overflow: hidden;
+  color: var(--fg);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, .14), transparent 55%),
+    linear-gradient(135deg, var(--c1) 0%, var(--c2) 52%, var(--c3) 100%);
+  box-shadow:
+    inset 0 0 0 1px var(--rim),
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 2cqw 5cqw -1.5cqw rgba(0, 0, 0, .55),
+    0 6cqw 12cqw -4cqw var(--glow);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform .7s cubic-bezier(.2, .8, .2, 1), box-shadow .5s, background .8s;
+  isolation: isolate;
+  font-family: var(--text);
+}
+.lc[data-live] { transition: transform .12s linear, box-shadow .5s, background .8s; }
+
+.lc[data-material='bronze'] { --c1: #c98a5a; --c2: #7a4321; --c3: #a5653a; --fg: #fff4ea; --fg-soft: rgba(255, 244, 234, .72); --foil: rgba(255, 214, 170, .35); --glow: rgba(201, 120, 60, .35); }
+.lc[data-material='silver'] { --c1: #f2f3f5; --c2: #9b9fa7; --c3: #d7dade; --fg: #17181c; --fg-soft: rgba(23, 24, 28, .62); --foil: rgba(255, 255, 255, .7); --rim: rgba(255, 255, 255, .5); --glow: rgba(200, 205, 215, .3); }
+.lc[data-material='gold'] { --c1: #ffe29a; --c2: #b27a1c; --c3: #e9b54a; --fg: #261804; --fg-soft: rgba(38, 24, 4, .66); --foil: rgba(255, 246, 210, .7); --rim: rgba(255, 240, 190, .55); --glow: rgba(240, 180, 60, .45); }
+.lc[data-material='platinum'] { --c1: #f7fbff; --c2: #a9b6c4; --c3: #dfe7ef; --fg: #0f1822; --fg-soft: rgba(15, 24, 34, .6); --foil: rgba(255, 255, 255, .8); --rim: rgba(255, 255, 255, .6); --glow: rgba(170, 200, 230, .4); }
+.lc[data-material='obsidian'] { --c1: #26222c; --c2: #050506; --c3: #121015; --fg: #f4f0e8; --fg-soft: rgba(244, 240, 232, .6); --foil: rgba(255, 74, 28, .55); --rim: rgba(255, 74, 28, .35); --glow: rgba(255, 74, 28, .45); }
+
+.lc[data-material='platinum']::after,
+.lc[data-material='obsidian']::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: conic-gradient(from calc(var(--ry, 0deg) * 8) at var(--mx, 30%) var(--my, 20%),
+    rgba(255, 120, 200, .16), rgba(120, 200, 255, .16), rgba(180, 255, 180, .12), rgba(255, 220, 120, .14), rgba(255, 120, 200, .16));
+  mix-blend-mode: overlay;
+}
+.lc[data-material='obsidian']::after { mix-blend-mode: screen; opacity: .5; }
+
+.lc-texture {
+  position: absolute; inset: 0; z-index: 0; opacity: .22; mix-blend-mode: overlay; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.lc[data-material='graphite'] .lc-texture,
+.lc[data-material='obsidian'] .lc-texture { opacity: .1; mix-blend-mode: soft-light; }
+
+.lc-rings {
+  position: absolute; z-index: 0; pointer-events: none;
+  width: 120cqw; height: 120cqw; right: -62cqw; top: -40cqw;
+  background: repeating-radial-gradient(circle at center, transparent 0 1.3cqw, var(--foil) 1.3cqw calc(1.3cqw + 1px));
+  opacity: .5;
+  mask-image: radial-gradient(circle at center, #000 0 46%, transparent 70%);
+}
+
+.lc-sheen {
+  position: absolute; inset: -40%; z-index: 2; pointer-events: none;
+  background: radial-gradient(circle at var(--mx, 25%) var(--my, 15%), rgba(255, 255, 255, .45), rgba(255, 255, 255, .08) 22%, transparent 42%);
+  mix-blend-mode: soft-light;
+  transition: opacity .4s;
+}
+.lc[data-material='graphite'] .lc-sheen,
+.lc[data-material='obsidian'] .lc-sheen { mix-blend-mode: screen; opacity: .35; }
+
+.lc-top, .lc-rank, .lc-bottom { position: absolute; z-index: 3; left: 6.4cqw; right: 6.4cqw; }
+.lc-top { top: 5.6cqw; display: flex; justify-content: space-between; align-items: flex-start; gap: 3cqw; }
+.lc-shop { display: flex; align-items: center; gap: 2.4cqw; min-width: 0; font-weight: 600; font-size: max(11px, 3.7cqw); letter-spacing: -.01em; }
+.lc-shop > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-monogram {
+  display: grid; place-items: center; flex: none;
+  width: 8.6cqw; height: 8.6cqw; border-radius: 2.4cqw;
+  font: 700 max(9px, 3.2cqw)/1 var(--display); letter-spacing: -.02em;
+  color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent);
+}
+.lc-insignia { color: var(--fg); opacity: .9; width: 6.5cqw; height: auto; }
+.lc[data-material='obsidian'] .lc-insignia { color: var(--ember); }
+
+.lc-rank { bottom: 17cqw; display: grid; gap: .6cqw; }
+.lc-label, .lc-meta { font: 500 max(9px, 2.5cqw)/1.1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-soft); }
+.lc-rank strong {
+  font: 700 13cqw/.9 var(--display); letter-spacing: -.045em;
+  font-variation-settings: 'opsz' 96;
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 20%, transparent);
+  overflow-wrap: anywhere;
+}
+.lc-rank strong.lc-rank-long { font-size: 9cqw; }
+.lc-bottom { bottom: 5.6cqw; display: flex; justify-content: space-between; align-items: baseline; gap: 3cqw; }
+.lc-holder { font-family: var(--serif); font-style: italic; font-size: max(13px, 5.4cqw); line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-holder:empty::before { content: 'Dein Name'; opacity: .4; }
+.lc-meta { white-space: nowrap; color: var(--fg); font-size: max(10px, 2.9cqw); letter-spacing: .06em; }
+
+/* Stempel-Moment */
+.lc-stamp {
+  position: absolute; z-index: 5; right: 9cqw; top: 22cqw;
+  display: grid; place-items: center; text-align: center;
+  width: 25cqw; aspect-ratio: 1; border-radius: 50%;
+  color: var(--ember);
+  border: .9cqw solid currentColor;
+  box-shadow: inset 0 0 0 .5cqw transparent, inset 0 0 0 .8cqw currentColor;
+  background: color-mix(in srgb, var(--ember) 8%, transparent);
+  transform: rotate(-14deg);
+  animation: lc-stamp 900ms cubic-bezier(.2, 1.4, .3, 1) both;
+  mix-blend-mode: multiply;
+}
+.lc[data-material='graphite'] .lc-stamp, .lc[data-material='obsidian'] .lc-stamp { mix-blend-mode: normal; }
+.lc-stamp strong { font: 800 8cqw/.9 var(--display); letter-spacing: -.04em; }
+.lc-stamp small { display: block; margin-top: -2cqw; font: 600 max(8px, 2.1cqw)/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.lc-stamp-ring { position: absolute; inset: -1cqw; border-radius: 50%; border: 1px solid currentColor; opacity: 0; animation: lc-ring 1s .25s ease-out; }
+@keyframes lc-stamp {
+  0% { opacity: 0; transform: rotate(-30deg) scale(2.4); filter: blur(4px); }
+  55% { opacity: 1; transform: rotate(-12deg) scale(.92); filter: blur(0); }
+  100% { opacity: 1; transform: rotate(-14deg) scale(1); }
+}
+@keyframes lc-ring { 0% { opacity: .8; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.6); } }
+
+.lc-scene.lc-bump .lc { animation: lc-bump 600ms cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes lc-bump { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(1.5cqw) scale(.975); } 100% { transform: translateY(0) scale(1); } }
+
+.monogram { display: inline-grid; place-items: center; font-family: var(--display); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lc, .lc[data-live] { transition: none; }
+  .lc-stamp, .lc-stamp-ring, .lc-scene.lc-bump .lc { animation: none; }
+}

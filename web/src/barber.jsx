@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, Check, ChevronRight, CircleCheck, KeyRound, ScanLine, Scissors, Store, X } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronRight, CircleCheck, KeyRound, Plus, ScanLine, Sparkles, X } from 'lucide-react';
 import { api, cardHref, pointLabel, requestId, shopPath } from './api.js';
-import { Button, Chip, CopyField, DemoCardLink, Field, Notice } from './ui.jsx';
+import { Button, CopyField, DemoCardLink, Field, Notice } from './ui.jsx';
+import { LoyaltyCard, Stamp, materialFor } from './card.jsx';
 
 export function Scanner({ onScan, onClose }) {
   const video = useRef(null);
@@ -61,12 +62,32 @@ export function Scanner({ onScan, onClose }) {
   );
 }
 
+function relative(value) {
+  if (!value) return null;
+  const days = Math.round((Date.now() - new Date(value).getTime()) / 86_400_000);
+  if (days <= 0) return 'heute';
+  if (days === 1) return 'gestern';
+  if (days < 14) return `vor ${days} Tagen`;
+  if (days < 60) return `vor ${Math.round(days / 7)} Wochen`;
+  return `vor ${Math.round(days / 30)} Monaten`;
+}
+
 function CustomerSummary({ card }) {
+  const ladder = card.ladder ?? [card.rank];
+  const index = card.rankIndex ?? 0;
+  const material = materialFor(index, ladder.length, card.rank.name);
+  const visits = card.activity?.visits;
+  const last = relative(card.activity?.lastVisitAt);
   return (
-    <div className="customer-summary">
-      <span className="avatar" aria-hidden="true">{card.name.trim().slice(0, 1).toLocaleUpperCase('de-DE')}</span>
-      <div><h2>{card.name}</h2><span>{pointLabel(card.points)} Punkte {card.nextRank ? 'in diesem Rang' : 'im höchsten Rang'}</span></div>
-      <Chip tone="blue">{card.rank.name}</Chip>
+    <div className="tm-guest">
+      <div className="tm-guest-card"><LoyaltyCard shop={card.shopName} rank={card.rank.name} material={material} tier={index} holder={card.name}
+        meta={card.nextRank ? `${pointLabel(card.points)} / ${pointLabel(card.rank.pointsRequired)}` : `${pointLabel(card.points)} Pkt.`} /></div>
+      <div className="tm-guest-copy">
+        <span className="kicker">{visits === undefined ? 'Stammgast' : visits === 0 ? 'Erster Besuch' : `${visits + 1}. Besuch`}</span>
+        <h2>{card.name}</h2>
+        <p>{visits ? <>Zuletzt da {last}. </> : <>Zum ersten Mal hier. Begrüß ihn persönlich. </>}
+          {card.nextRank ? <>Noch <strong>{pointLabel(Math.max(0, card.rank.pointsRequired - card.points))} Punkte</strong> bis {card.nextRank.name}.</> : <>Höchster Rang.</>}</p>
+      </div>
     </div>
   );
 }
@@ -108,7 +129,7 @@ function Recovery({ shop }) {
   }
   return (
     <section className="panel recovery">
-      <div className="panel-heading"><span className="section-icon"><KeyRound size={22} /></span><div><h2>Karte wiederherstellen</h2><p>Prüfe im Laden den Namen und die Straße der Person anhand ihres Ausweises.</p></div></div>
+      <div className="panel-heading"><span className="section-icon"><KeyRound size={22} /></span><div><h2>Karte ersetzen</h2><p>Prüfe im Laden den Namen und die Straße der Person anhand ihres Ausweises.</p></div></div>
       <form className="stack" onSubmit={recover}>
         <Notice>{error}</Notice>
         <Field label="Vor- und Nachname"><input name="name" minLength={2} maxLength={100} required /></Field>
@@ -121,15 +142,24 @@ function Recovery({ shop }) {
   );
 }
 
-function BookingConfirmation({ booking, onReset }) {
+function BookingConfirmation({ booking, card, onReset }) {
   const advanced = booking.previousRank !== booking.rank;
+  const ladder = card?.ladder ?? [];
+  const index = card?.rankIndex ?? 0;
+  const material = card ? materialFor(index, ladder.length, card.rank.name) : 'graphite';
   return (
-    <section className="panel booking-complete">
-      <span className="booking-check"><Check size={32} /></span>
-      <h2>Besuch gebucht</h2>
-      <p><strong>{pointLabel(booking.pointsEarned)} Punkte</strong> wurden für diesen Besuch erfasst.</p>
-      {advanced && <Notice tone="success">Aufstieg zu {booking.rank}. Die Punkte im neuen Rang starten bei null.</Notice>}
-      <Button onClick={onReset}><ScanLine size={19} />Nächste Karte scannen</Button>
+    <section className="panel tm-done" data-advanced={advanced || undefined}>
+      {card && <div className="tm-done-card"><LoyaltyCard shop={card.shopName} rank={card.rank.name} material={material} tier={index} holder={card.name}
+        meta={card.nextRank ? `${pointLabel(card.points)} / ${pointLabel(card.rank.pointsRequired)}` : `${pointLabel(card.points)} Pkt.`}>
+        <Stamp note={advanced ? 'Aufstieg' : 'Punkte'}>+{pointLabel(booking.pointsEarned)}</Stamp>
+      </LoyaltyCard></div>}
+      <div className="tm-done-copy">
+        <span className="kicker">Gebucht</span>
+        <h2>{advanced ? <>Aufgestiegen zu <em className="serif">{booking.rank}</em>.</> : <>Stempel sitzt.</>}</h2>
+        <p>{pointLabel(booking.pointsEarned)} Punkte für {booking.services?.map((service) => service.name).join(' + ') || 'diesen Besuch'}.
+          {advanced ? ' Sag es ihm. Das ist sein Moment. Die Punkte im neuen Rang starten bei null.' : ' Die Karte des Gasts aktualisiert sich von selbst.'}</p>
+        <Button className="large" onClick={onReset}><ScanLine size={19} />Nächster Gast</Button>
+      </div>
     </section>
   );
 }
@@ -162,6 +192,7 @@ export function Barber({ shop, platformActive, embedded = false, demo = false })
     setError('');
     try {
       const { card } = await api(shopPath(shop.id) + '/scan', { method: 'POST', body: { qrCode: code.trim() } });
+      navigator.vibrate?.(20);
       setFound({ card, code: code.trim() });
     } catch (err) {
       setError(err.message);
@@ -181,11 +212,12 @@ export function Barber({ shop, platformActive, embedded = false, demo = false })
     setError('');
     submission.current ??= requestId();
     try {
-      const { booking } = await api(shopPath(shop.id) + '/visits', {
+      const { booking, card } = await api(shopPath(shop.id) + '/visits', {
         method: 'POST',
         body: { qrCode: found.code, serviceIds: selected, requestId: submission.current },
       });
-      setReceipt(booking);
+      navigator.vibrate?.([15, 50, 25]);
+      setReceipt({ booking, card: { ...card, ladder: card.ladder, activity: found.card.activity } });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -194,62 +226,79 @@ export function Barber({ shop, platformActive, embedded = false, demo = false })
   }
   const eligible = found?.card.services.filter((service) => service.active) ?? [];
   const earned = eligible.reduce((sum, service) => selected.includes(service.id) ? sum + Number(service.points) : sum, 0);
+  const goal = Number(found?.card.rank.pointsRequired);
+  const willAdvance = Boolean(found?.card.nextRank && earned > 0 && found.card.points + earned >= goal);
+  const after = found ? Math.min(goal || Infinity, found.card.points + earned) : 0;
   const Scope = embedded ? 'section' : 'main';
 
   return (
     <Scope id={embedded ? undefined : 'main'} className="barber-workspace">
-      <div className="workspace-heading">
-        <span className="eyebrow"><Store size={15} />{shop.name}</span>
-        <h1>Im Shop</h1>
-        <p>Besuche buchen und Kundenkarten vor Ort wiederherstellen.</p>
+      {!embedded && <div className="workspace-heading">
+        <span className="eyebrow">{shop.name}</span>
+        <h1>Am <em className="serif">Tresen</em>.</h1>
         {demo && shop.active && platformActive && <div className="panel-actions"><DemoCardLink slug={shop.slug} /></div>}
-      </div>
-      <nav className="mode-nav" aria-label="Shopaufgaben">
-        <button type="button" aria-current={view === 'visits' ? 'page' : undefined} onClick={() => { setView('visits'); reset(); }}><ScanLine size={18} /> Besuche</button>
-        <button type="button" aria-current={view === 'recovery' ? 'page' : undefined} onClick={() => { setView('recovery'); reset(); }}><KeyRound size={17} /> Kartenservice</button>
+      </div>}
+      <nav className="mode-nav" aria-label="Aufgaben im Shop">
+        <button type="button" aria-current={view === 'visits' ? 'page' : undefined} onClick={() => { setView('visits'); reset(); }}><ScanLine size={17} /> Besuch buchen</button>
+        <button type="button" aria-current={view === 'recovery' ? 'page' : undefined} onClick={() => { setView('recovery'); reset(); }}><KeyRound size={16} /> Karte ersetzen</button>
       </nav>
       {blockMessage ? <Notice tone="info">{blockMessage}</Notice> :
         view === 'recovery' ? <Recovery shop={shop} /> :
-          receipt ? <BookingConfirmation booking={receipt} onReset={() => reset(true)} /> :
+          receipt ? <BookingConfirmation booking={receipt.booking} card={receipt.card} onReset={() => reset(true)} /> :
             found ? (
-              <section className="panel booking-panel">
-                <Button variant="subtle" disabled={busy} onClick={() => reset()}><ArrowLeft size={16} />Andere Karte</Button>
+              <section className="panel tm-booking">
+                <Button variant="subtle" className="tm-back" disabled={busy} onClick={() => reset()}><ArrowLeft size={16} />Andere Karte</Button>
                 <CustomerSummary card={found.card} />
-                <h2>Dienstleistungen wählen</h2>
-                <div className="service-grid">
+                <div className="tm-services-head"><h3>Was war heute dran?</h3><small>Mehrfachauswahl möglich</small></div>
+                <div className="tm-services">
                   {eligible.map((service) => {
                     const discount = Number(found.card.rank.discounts[service.id]);
+                    const on = selected.includes(service.id);
                     return (
-                      <button key={service.id} type="button" className="service-option" aria-pressed={selected.includes(service.id)} disabled={busy} onClick={() => toggleService(service.id)}>
-                        <span className="service-symbol"><Scissors size={17} /></span>
-                        <span className="service-name"><strong>{service.name}</strong>{discount > 0 && <small>{pointLabel(discount)} % Rabatt</small>}</span>
-                        <span className="service-value">+{pointLabel(service.points)} <span>Pkt.</span></span>
+                      <button key={service.id} type="button" className="tm-service" aria-pressed={on} disabled={busy} onClick={() => toggleService(service.id)}>
+                        <span className="tm-service-check" aria-hidden="true">{on ? <CircleCheck size={20} /> : <Plus size={18} />}</span>
+                        <strong>{service.name}</strong>
+                        <span className="tm-service-points">+{pointLabel(service.points)}</span>
+                        {discount > 0 ? <small className="tm-service-discount">−{pointLabel(discount)} % für diesen Rang</small> : <small>Punkte</small>}
                       </button>
                     );
                   })}
-                  {eligible.length === 0 && <Notice tone="info">Dieser Shop hat noch keine aktiven Dienstleistungen.</Notice>}
+                  {eligible.length === 0 && <Notice tone="info">Dieser Shop hat noch keine aktiven Leistungen.</Notice>}
                 </div>
                 <Notice>{error}</Notice>
-                <div className="booking-submit">
-                  <span><small>Punkte für den Besuch</small><strong>{pointLabel(earned)}</strong></span>
-                  <Button onClick={book} busy={busy} disabled={!selected.length}><CircleCheck size={17} />Besuch buchen</Button>
+                <div className="tm-submit" data-advance={willAdvance || undefined}>
+                  <div className="tm-submit-info">
+                    {willAdvance ? <span className="tm-advance"><Sparkles size={16} />Steigt heute auf: <strong>{found.card.nextRank.name}</strong></span>
+                      : <span><small>Nach dem Besuch</small><strong>{found.card.nextRank ? `${pointLabel(after)} / ${pointLabel(goal)}` : `+${pointLabel(earned)}`}</strong></span>}
+                    {found.card.nextRank && <span className="tm-mini-meter"><i style={{ '--from': Math.min(1, found.card.points / goal), '--to': Math.min(1, after / goal) }} /></span>}
+                  </div>
+                  <Button className="large" onClick={book} busy={busy} disabled={!selected.length}>Stempeln · +{pointLabel(earned)}</Button>
                 </div>
               </section>
             ) : (
-              <section className="panel scan-entry">
-                <div className="scanner-art"><ScanLine size={43} strokeWidth={1.5} /></div>
-                <h2>Kundenkarte scannen</h2>
-                <p>Scanne den persönlichen QR-Code auf dem Handy deines Kunden.</p>
-                {!camera ? <Button className="large" onClick={() => setCamera(true)} busy={busy}><Camera size={18} />Kamera öffnen</Button> :
-                  <Scanner onScan={scan} onClose={() => setCamera(false)} />}
-                <Notice>{error}</Notice>
-                <details className="manual-entry">
-                  <summary>Code manuell eingeben</summary>
-                  <form onSubmit={(event) => { event.preventDefault(); if (enteredCode.trim()) scan(enteredCode); }}>
-                    <Field label="Persönlicher Kartencode"><input value={enteredCode} onChange={(event) => setEnteredCode(event.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={200} required /></Field>
-                    <Button type="submit" variant="secondary" busy={busy}>Karte finden</Button>
-                  </form>
-                </details>
+              <section className="panel tm-scan">
+                <div className="tm-scan-copy">
+                  <span className="kicker">Bereit</span>
+                  <h2>Nächster <em className="serif">Gast</em>?</h2>
+                  <p>Scanne den Code auf seinem Handy. Danach Leistung antippen, stempeln, fertig.</p>
+                  {!camera && <Button className="large" onClick={() => setCamera(true)} busy={busy}><Camera size={19} />Karte scannen</Button>}
+                  <Notice>{error}</Notice>
+                  <details className="manual-entry">
+                    <summary>Code von Hand eingeben</summary>
+                    <form onSubmit={(event) => { event.preventDefault(); if (enteredCode.trim()) scan(enteredCode); }}>
+                      <Field label="Persönlicher Kartencode"><input value={enteredCode} onChange={(event) => setEnteredCode(event.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck="false" maxLength={200} required /></Field>
+                      <Button type="submit" variant="secondary" busy={busy}>Karte finden</Button>
+                    </form>
+                  </details>
+                </div>
+                <div className="tm-scan-visual">
+                  {camera ? <Scanner onScan={scan} onClose={() => setCamera(false)} /> : (
+                    <button type="button" className="tm-viewfinder" onClick={() => setCamera(true)} aria-label="Kamera öffnen">
+                      <span className="tm-corners" aria-hidden="true" /><span className="tm-laser" aria-hidden="true" />
+                      <ScanLine size={40} strokeWidth={1.4} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </section>
             )}
     </Scope>
