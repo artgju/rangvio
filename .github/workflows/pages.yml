@@ -33,7 +33,10 @@ jobs:
       - name: Statische Vorschau bauen
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          VITE_PREVIEW_CONTACT_URL: ''
+          VITE_PREVIEW_CONTACT_URL: ${{ vars.PILOT_CONTACT_URL }}
+          VITE_PREVIEW_CONTACT_EMAIL: ${{ vars.PILOT_CONTACT_EMAIL }}
+          VITE_PREVIEW_IMPRINT_URL: ${{ vars.IMPRINT_URL }}
+          VITE_PREVIEW_PRIVACY_URL: ${{ vars.PRIVACY_URL }}
           VITE_PREVIEW_APP_URL: ${{ vars.RANGVIO_APP_URL }}
         run: npm run build:preview -- --base "${PAGES_BASE_PATH%/}/"
       - uses: actions/upload-pages-artifact@v4

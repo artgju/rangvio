@@ -41,7 +41,7 @@ Registriere einen Kunden über `/s/barbershop-a`, öffne die Karte und buche im 
 
 Ein Node-Dienst stellt Oberfläche, API und Wallet-Synchronisierung bereit. Die lokale Entwicklung nutzt PGlite. Der Betrieb verwendet PostgreSQL über `DATABASE_URL`. Die Render-Vorlage sieht beide Dienste in Frankfurt und keine öffentlich erreichbare Datenbank vor. Automatische Live-Deployments sind ausgeschaltet.
 
-Für die Schaltfläche „Pilotgespräch anfragen“ kannst du `PILOT_CONTACT_URL` auf eine öffentliche HTTPS-Kontakt- oder Buchungsseite setzen. Die Produktdemo auf der Startseite funktioniert direkt mit Beispieldaten.
+Das Formular „Pilotgespräch anfragen“ auf der Verkaufsseite öffnet das E-Mail-Programm des Besuchers mit einer vorausgefüllten Anfrage an `PILOT_CONTACT_EMAIL`. Ist keine Adresse gesetzt, öffnet es stattdessen `PILOT_CONTACT_URL` (öffentliche HTTPS-Kontakt-, Buchungs- oder WhatsApp-Seite). Für die GitHub-Pages-Vorschau gelten dieselben Namen als Actions-Variablen, ergänzt um `IMPRINT_URL` und `PRIVACY_URL` für die Links im Fuß der Seite. Die Produktdemo auf der Startseite funktioniert direkt mit Beispieldaten.
 
 Die [öffentliche Projektvorschau](https://artgju.github.io/rangvio/) läuft auf GitHub Pages. Sie enthält die Verkaufsseite und eine klickbare Demo mit Beispieldaten. GitHub Actions erstellt diese Vorschau mit `npm run build:preview` und veröffentlicht sie aus `dist-preview/`. Für einen Upload auf einer eigenen Adresse oder bei Cloudflare Pages kann derselbe Ordner mit dem Standard-Basispfad `/` gebaut werden.
 

@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, BadgePercent, BarChart3, Check, KeyRound, Layers3, QrCode, ScanLine, ShieldCheck, Smartphone, WalletCards,
+  ArrowRight, Check, Layers, LockKeyhole, MapPinOff, Minus, Server, Smartphone, UserRound, WalletCards,
 } from 'lucide-react';
 import { api } from './api.js';
 import { Brand, ProductCredit, QrImage } from './ui.jsx';
-import { Insignia, LoyaltyCard, Stamp, materialFor, materialNames } from './card.jsx';
-import { LandingDemo, ladder } from './landing-demo.jsx';
+import { LoyaltyCard, Stamp, materialNames } from './card.jsx';
+import { LandingDemo } from './landing-demo.jsx';
+import { BrandShowcase, CardStack, Cockpit, HeroStage, Nearby } from './landing-features.jsx';
 import { link } from './nav.js';
 import './landing.css';
 
@@ -21,17 +22,22 @@ function publicHttpsUrl(value) {
   }
 }
 
+function publicEmail(value) {
+  return typeof value === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(value) ? value : undefined;
+}
+
 const previewAppUrl = publicHttpsUrl(import.meta.env.VITE_PREVIEW_APP_URL);
-const shopLoginUrl = staticPreview ? (previewAppUrl ? new URL('/app', previewAppUrl).href : link('/app')) : '/app';
-const shopLoginHref = shopLoginUrl;
+const shopLoginHref = staticPreview ? (previewAppUrl ? new URL('/app', previewAppUrl).href : link('/app')) : '/app';
+/** In der statischen Vorschau führt der Login in die Inhaber-Demo mit Beispieldaten. */
+const loginLabel = staticPreview && !previewAppUrl ? 'Inhaber-Demo' : 'Login';
 
 const industries = [
-  { id: 'barber', label: 'Barbershop', shop: 'Studio Nord', services: [{ name: 'Haarschnitt', points: 3 }, { name: 'Bartpflege', points: 2 }, { name: 'Haarwäsche', points: 0.5 }] },
+  { id: 'barber', label: 'Barbershop', shop: 'Studio Nord', services: [{ name: 'Haarschnitt', points: 3 }, { name: 'Bartpflege', points: 2 }, { name: 'Haarwäsche', points: 1 }] },
   { id: 'cafe', label: 'Café', shop: 'Kaffeebar Ost', services: [{ name: 'Flat White', points: 1 }, { name: 'Frühstück', points: 2 }, { name: 'Kuchen', points: 1 }] },
-  { id: 'beauty', label: 'Beauty', shop: 'Atelier Rosa', services: [{ name: 'Facial', points: 3 }, { name: 'Maniküre', points: 2 }, { name: 'Pflegeprodukt', points: 1 }] },
-  { id: 'fitness', label: 'Studio', shop: 'Kraftwerk', services: [{ name: 'Kurs', points: 2 }, { name: 'Personal Training', points: 3 }, { name: 'Shake', points: 0.5 }] },
+  { id: 'beauty', label: 'Beauty', shop: 'Atelier Rosa', services: [{ name: 'Facial', points: 3 }, { name: 'Maniküre', points: 2 }, { name: 'Pflege', points: 1 }] },
+  { id: 'fitness', label: 'Studio', shop: 'Kraftwerk', services: [{ name: 'Kurs', points: 2 }, { name: 'Training', points: 3 }, { name: 'Shake', points: 1 }] },
   { id: 'restaurant', label: 'Restaurant', shop: 'Trattoria Sole', services: [{ name: 'Abendessen', points: 3 }, { name: 'Mittagstisch', points: 2 }, { name: 'Dessert', points: 1 }] },
-  { id: 'retail', label: 'Laden', shop: 'Buchladen Mitte', services: [{ name: 'Einkauf', points: 2 }, { name: 'Bestellung', points: 1 }, { name: 'Geschenkservice', points: 1 }] },
+  { id: 'retail', label: 'Laden', shop: 'Buchladen Mitte', services: [{ name: 'Einkauf', points: 2 }, { name: 'Bestellung', points: 1 }, { name: 'Geschenk', points: 1 }] },
 ];
 
 function useMotionAllowed() {
@@ -45,17 +51,35 @@ function useMotionAllowed() {
   return allowed;
 }
 
-/** Blendet Abschnitte beim Scrollen weich ein. */
+/** Blendet Abschnitte beim Scrollen weich ein. Ohne Script bleibt alles sichtbar (siehe .ld-js in landing.css). */
 function useReveal() {
   useEffect(() => {
+    document.documentElement.classList.add('ld-js');
     const nodes = document.querySelectorAll('[data-reveal]');
     if (!('IntersectionObserver' in window)) { nodes.forEach((node) => node.setAttribute('data-shown', '')); return; }
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) if (entry.isIntersecting) { entry.target.setAttribute('data-shown', ''); observer.unobserve(entry.target); }
-    }, { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+    }, { threshold: .12, rootMargin: '0px 0px -40px 0px' });
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
   }, []);
+}
+
+/** Zeigt die mobile Leiste „Pilot anfragen“, sobald der Hero verlassen ist und der Kontakt noch nicht sichtbar ist. */
+function useStickyCta() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const contact = document.getElementById('kontakt');
+      const pastHero = window.scrollY > window.innerHeight * .8;
+      const atContact = contact ? contact.getBoundingClientRect().top < window.innerHeight : false;
+      setVisible(pastHero && !atContact);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  return visible;
 }
 
 function SalesHeader() {
@@ -71,120 +95,98 @@ function SalesHeader() {
       <div className="ld-wrap ld-header-inner">
         <Brand />
         <nav aria-label="Hauptnavigation">
-          <a href="#momente">So geht’s</a>
-          <a href="#demo">Demo</a>
-          <a href="#inhaber">Für Inhaber</a>
+          <a href="#ablauf">So geht’s</a>
+          <a href="#auswertung">Funktionen</a>
           <a href="#pakete">Pakete</a>
+          <a href="#fragen">Fragen</a>
         </nav>
-        <a href={shopLoginHref} className="button outline ld-login">Shop-Login <ArrowUpRight size={16} aria-hidden="true" /></a>
+        <div className="ld-header-actions">
+          <a href={shopLoginHref} className="ld-login">{loginLabel}</a>
+          <a href="#kontakt" className="button primary">Pilot anfragen</a>
+        </div>
       </div>
     </header>
   );
 }
 
-function Hero({ industry, setIndustry, allowMotion, contactUrl }) {
-  const [step, setStep] = useState(3);
-  useEffect(() => {
-    if (!allowMotion) return;
-    const timer = setInterval(() => setStep((current) => (current + 1) % ladder.length), 2600);
-    return () => clearInterval(timer);
-  }, [allowMotion]);
-  const material = materialFor(step, ladder.length, ladder[step].name);
+function Hero({ allowMotion }) {
   return (
     <section className="ld-hero" aria-labelledby="hero-title">
       <div className="ld-hero-glow" aria-hidden="true" />
       <div className="ld-wrap ld-hero-grid">
         <div className="ld-hero-copy">
-          <span className="kicker">Digitale Treuekarte mit Rängen</span>
-          <h1 id="hero-title">Aus Kunden werden <em className="serif">Stammgäste</em>.</h1>
-          <p className="ld-lede">Rangvio macht aus der Stempelkarte ein Statussymbol. Jeder Besuch ist ein Stempel, jeder Rang ein neues Material auf der Karte. Ohne App, direkt im Handy deiner Kunden.</p>
+          <span className="ld-eyebrow">Digitale Treuekarte für Apple und Google Wallet</span>
+          <h1 id="hero-title">Deine Kunden kommen <em className="serif">öfter</em> wieder.</h1>
+          <p className="ld-lede">Rangvio ersetzt die Stempelkarte durch eine Karte mit Rängen im Handy deiner Kunden. Je öfter sie kommen, desto höher steigen sie auf und desto mehr Vorteile bekommen sie. Du siehst, wer wiederkommt und wen du zurückholen solltest.</p>
           <div className="ld-actions">
-            <a className="button primary large" href="#demo">Demo ausprobieren <ArrowRight size={18} aria-hidden="true" /></a>
-            {contactUrl ? <a className="button outline large" href={contactUrl} rel="noreferrer">Pilot anfragen</a>
-              : <a className="button outline large" href="#momente">So funktioniert’s</a>}
+            <a className="button primary large" href="#kontakt">Kostenloses Pilotgespräch <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="button outline large" href="#demo">Demo ansehen</a>
           </div>
-          <div className="ld-industries" role="tablist" aria-label="Branche wählen">
-            <span>Gemacht für</span>
-            {industries.map((item) => (
-              <button key={item.id} type="button" role="tab" aria-selected={item.id === industry.id} onClick={() => setIndustry(item)}>{item.label}</button>
-            ))}
-            <span>und jedes Geschäft mit Stammkunden.</span>
-          </div>
+          <ul className="ld-hero-points">
+            <li><Check size={16} aria-hidden="true" />Keine App für deine Kunden</li>
+            <li><Check size={16} aria-hidden="true" />Jedes Smartphone wird zum Scanner</li>
+            <li><Check size={16} aria-hidden="true" />Einrichtung übernehmen wir</li>
+          </ul>
         </div>
-        <div className="ld-hero-stage" aria-label={`Beispielkarte von ${industry.shop} im Rang ${ladder[step].name}`} role="img">
-          <div className="ld-orbit" aria-hidden="true"><i /><i /><i /></div>
-          <div className="ld-hero-card">
-            <LoyaltyCard shop={industry.shop} rank={ladder[step].name} material={material} tier={step} holder="Mika Weber" meta={materialNames[material]}>
-              {step === 3 && <Stamp note="Punkte">+3</Stamp>}
-            </LoyaltyCard>
-          </div>
-          <div className="ld-float ld-float-a"><Insignia tier={step} size={14} /><span>Aufstieg zu <strong>{ladder[step].name}</strong></span></div>
-          <div className="ld-float ld-float-b"><strong>−15 %</strong><span>auf {industry.services[0].name}</span></div>
-        </div>
+        <HeroStage allowMotion={allowMotion} />
       </div>
     </section>
   );
 }
 
-function Moments({ industry }) {
+function Facts() {
+  const items = ['Barbershop', 'Café', 'Beauty', 'Fitness', 'Restaurant', 'Einzelhandel'];
   return (
-    <section className="ld-section ld-moments" id="momente" aria-labelledby="moments-title">
+    <div className="ld-facts" aria-label="Für welche Geschäfte">
+      <div className="ld-wrap ld-facts-inner">
+        <p>Für jedes Geschäft mit Stammkunden</p>
+        <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+      </div>
+    </div>
+  );
+}
+
+function Steps() {
+  return (
+    <section className="ld-section ld-light ld-steps" id="ablauf" aria-labelledby="steps-title">
       <div className="ld-wrap">
         <div className="ld-head" data-reveal>
-          <span className="kicker">Drei Momente</span>
-          <h2 id="moments-title">Kein Plastik. Kein Papier. <em className="serif">Kein Vergessen.</em></h2>
+          <span className="ld-eyebrow">So geht’s</span>
+          <h2 id="steps-title">In drei Schritten zu mehr Stammkunden.</h2>
+          <p>Kein neues Kassensystem, keine Technik im Laden. Ein Aufsteller an der Kasse und das Handy, das ohnehin dort liegt.</p>
         </div>
-        <ol className="ld-moment-list">
+        <ol className="ld-step-list">
           <li data-reveal>
-            <span className="ld-num serif">1</span>
-            <div className="ld-moment-visual ld-v-poster">
-              <span>{industry.shop}</span><strong>Werde <em>Stammgast</em>.</strong>
-              <QrImage value={location.origin + '/s/' + industry.id} label="Beispiel-QR-Code" />
+            <div className="ld-step-visual">
+              <div className="ld-poster">
+                <span>Kaffeebar Ost</span>
+                <strong>Hol dir deine Karte.</strong>
+                <QrImage value={location.origin + '/s/beispiel'} label="Beispiel-QR-Code" />
+              </div>
             </div>
-            <h3>Karte holen</h3>
-            <p>Der Gast scannt den Aufsteller an der Kasse. Name, Straße, fertig. Seine Karte wird live geprägt.</p>
+            <span className="ld-step-num">1</span>
+            <h3>Aufsteller hinstellen</h3>
+            <p>Deine Kunden scannen den QR-Code an der Kasse und haben in einer Minute ihre Karte im Handy. Den Aufsteller bekommst du von uns.</p>
           </li>
-          <li data-reveal>
-            <span className="ld-num serif">2</span>
-            <div className="ld-moment-visual">
-              <LoyaltyCard shop={industry.shop} rank="Silber" material="silver" tier={2} holder="Mika Weber" meta="6 / 8" interactive={false}>
-                <Stamp note="Punkte">+{industry.services[0].points.toLocaleString('de-DE')}</Stamp>
+          <li data-reveal style={{ '--d': '100ms' }}>
+            <div className="ld-step-visual">
+              <LoyaltyCard shop="Kaffeebar Ost" rank="Bronze" material="bronze" tier={1} holder="Mika Weber" meta="4 / 6" interactive={false}>
+                <Stamp note="Punkte">+1</Stamp>
               </LoyaltyCard>
             </div>
-            <h3>Stempel bekommen</h3>
-            <p>Dein Team scannt, tippt „{industry.services[0].name}“ und stempelt. Der Gast sieht es sofort auf seinem Handy.</p>
+            <span className="ld-step-num">2</span>
+            <h3>Beim Bezahlen scannen</h3>
+            <p>Dein Team scannt die Karte mit dem Handy und tippt die Leistung an. Die Punkte erscheinen sofort beim Kunden.</p>
           </li>
-          <li data-reveal>
-            <span className="ld-num serif">3</span>
-            <div className="ld-moment-visual">
-              <LoyaltyCard shop={industry.shop} rank="Gold" material="gold" tier={3} holder="Mika Weber" meta="Gold" interactive={false} />
+          <li data-reveal style={{ '--d': '200ms' }}>
+            <div className="ld-step-visual">
+              <LoyaltyCard shop="Kaffeebar Ost" rank="Gold" material="gold" tier={3} holder="Mika Weber" meta={materialNames.gold} interactive={false} />
             </div>
-            <h3>Aufsteigen</h3>
-            <p>Neuer Rang, neues Material, neue Rabatte. Ein Moment, den man zeigt. Und der wiederkommen lässt.</p>
+            <span className="ld-step-num">3</span>
+            <h3>Kunden steigen auf</h3>
+            <p>Mit jedem Rang bekommt die Karte ein edleres Material und dein Kunde bessere Rabatte. Das ist ein Grund, wiederzukommen.</p>
           </li>
         </ol>
-      </div>
-    </section>
-  );
-}
-
-function Materials() {
-  const names = ['graphite', 'bronze', 'silver', 'gold', 'platinum', 'obsidian'];
-  return (
-    <section className="ld-section ld-materials" aria-labelledby="materials-title">
-      <div className="ld-wrap">
-        <div className="ld-head" data-reveal>
-          <span className="kicker">Die Rangleiter</span>
-          <h2 id="materials-title">Status, den man <em className="serif">sieht</em>.</h2>
-          <p>Jeder Rang hat sein eigenes Material. Die Karte glänzt, wenn man das Handy neigt. Rabatte sind schön. Gold in der Hand ist schöner.</p>
-        </div>
-      </div>
-      <div className="ld-fan" data-reveal>
-        {names.map((material, index) => (
-          <div className="ld-fan-card" key={material} style={{ '--i': index }}>
-            <LoyaltyCard shop="Dein Shop" rank={materialNames[material]} material={material} tier={Math.min(index, 4)} holder="Stammgast" meta={`Rang ${index + 1}`} />
-          </div>
-        ))}
       </div>
     </section>
   );
@@ -196,112 +198,256 @@ function Demo({ industry, setIndustry }) {
       <div className="ld-wrap">
         <div className="ld-head ld-head-row" data-reveal>
           <div>
-            <span className="kicker">Probier es aus</span>
-            <h2 id="demo-title">Ein Besuch. <em className="serif">Live.</em></h2>
+            <span className="ld-eyebrow">Live-Demo</span>
+            <h2 id="demo-title">Probier einen Besuch aus.</h2>
           </div>
-          <div className="ld-switch" role="tablist" aria-label="Branche der Demo">
+          <div className="ld-chips" role="radiogroup" aria-label="Beispiel für Branche">
             {industries.map((item) => (
-              <button key={item.id} type="button" role="tab" aria-selected={item.id === industry.id} onClick={() => setIndustry(item)}>{item.label}</button>
+              <button key={item.id} type="button" role="radio" aria-checked={item.id === industry.id} onClick={() => setIndustry(item)}>{item.label}</button>
             ))}
           </div>
         </div>
         <div data-reveal><LandingDemo industry={industry} /></div>
+        <div className="ld-inline-cta" data-reveal>
+          <p>Gefällt dir das? Wir richten es für deinen Laden ein.</p>
+          <a className="button primary" href="#kontakt">Pilotgespräch anfragen <ArrowRight size={16} aria-hidden="true" /></a>
+        </div>
       </div>
     </section>
   );
 }
 
-const features = [
-  [ScanLine, 'Scannen in Sekunden', 'Kamera auf, Code lesen, Leistung antippen. Dein Team sieht sofort, wer vor ihm steht und der wievielte Besuch es ist.'],
-  [Layers3, 'Deine Ränge, deine Regeln', 'Punkte je Leistung, eigene Rangnamen, Aufstiege und Verfallsfristen. Startklar mit einer Vorlage für deine Branche.'],
-  [BadgePercent, 'Rabatte je Rang', 'Gold bekommt 15 % auf den Haarschnitt, Silber 10 % auf den Kaffee. Die Kasse sieht den passenden Rabatt automatisch.'],
-  [BarChart3, 'Zahlen, die zählen', 'Mitglieder, Besuche, Stammgäste und Aufstiege. Du siehst, wie deine Treue wächst.'],
-  [KeyRound, 'Karte weg? Kein Drama', 'Nach einem kurzen Abgleich vor Ort stellt dein Team eine Ersatzkarte aus. Rang und Punkte bleiben.'],
-  [ShieldCheck, 'Datensparsam', 'Nur Name und Straße. Keine App, kein Tracking, keine Werbung. Kartenlinks bleiben privat.'],
-];
-
-function Owners() {
+function Insights() {
   return (
-    <section className="ld-section ld-owners" id="inhaber" aria-labelledby="owners-title">
+    <section className="ld-section ld-light" id="auswertung" aria-labelledby="insights-title">
+      <div className="ld-wrap ld-split">
+        <div className="ld-head" data-reveal>
+          <span className="ld-eyebrow">Auswertung</span>
+          <h2 id="insights-title">Sieh, wer wiederkommt.</h2>
+          <p>Wie viele Kunden ein zweites Mal kommen, in welchem Rhythmus, zu welcher Uhrzeit. Wer kurz vor dem nächsten Rang steht und wer lange nicht da war. Rangvio fasst das in klaren Sätzen zusammen.</p>
+          <ul className="ld-checks">
+            <li><Check size={17} aria-hidden="true" />Zeitraum 7, 30 oder 90 Tage, mit Vergleich zum Vorzeitraum</li>
+            <li><Check size={17} aria-hidden="true" />Heatmap nach Wochentag und Uhrzeit</li>
+            <li><Check size={17} aria-hidden="true" />Beliebteste Leistungen und Stempel je Teammitglied</li>
+          </ul>
+        </div>
+        <div data-reveal style={{ '--d': '120ms' }}><Cockpit /></div>
+      </div>
+    </section>
+  );
+}
+
+function Moments({ allowMotion }) {
+  return (
+    <section className="ld-section ld-moments" id="naehe" aria-labelledby="near-title">
       <div className="ld-wrap">
         <div className="ld-head" data-reveal>
-          <span className="kicker">Für Inhaber</span>
-          <h2 id="owners-title">Dein Laden. <em className="serif">Deine Regeln.</em></h2>
+          <span className="ld-eyebrow">Nähe-Momente</span>
+          <h2 id="near-title">Erinnere Kunden, wenn sie <em className="serif">vorbeigehen</em>.</h2>
+          <p>Liegt die Karte in Apple Wallet, erscheint auf dem Sperrbildschirm ein Hinweis, sobald dein Kunde in der Nähe ist. Mit seinem Namen, seinem Rang und den Punkten, die ihm noch fehlen. Probier es aus.</p>
         </div>
-        <div className="ld-features">
-          {features.map(([Icon, title, text], index) => (
+        <div data-reveal><Nearby allowMotion={allowMotion} /></div>
+        <p className="ld-fineprint" data-reveal>Ein stiller Hinweis auf dem Sperrbildschirm, keine Werbenachricht mit Ton. Das iPhone prüft die Nähe selbst; Rangvio verfolgt keine Standorte. Wann genau der Hinweis erscheint, entscheidet Apple. In Google Wallet liegt die Karte ebenfalls, dort ohne eigenen Nähe-Text. In allen Paketen enthalten.</p>
+      </div>
+    </section>
+  );
+}
+
+function BrandSection() {
+  return (
+    <section className="ld-section ld-light ld-brand-section" id="marke" aria-labelledby="brand-title">
+      <div className="ld-wrap ld-split ld-split-reverse">
+        <div className="ld-head" data-reveal>
+          <span className="ld-eyebrow">Premium · Dein Kartendesign</span>
+          <h2 id="brand-title">Deine Marke auf jeder Karte.</h2>
+          <p>Lade dein Logo hoch, der Hintergrund wird automatisch entfernt. Es erscheint als Folie, die beim Neigen glänzt, als Prägung, als Muster oder im Original. In jedem Rang-Material und als Logo in Apple Wallet.</p>
+          <p>Dazu eigene Rangnamen, eigene Leistungen, Punkte und Rabatte.</p>
+        </div>
+        <div data-reveal style={{ '--d': '120ms' }}><BrandShowcase /></div>
+      </div>
+    </section>
+  );
+}
+
+function Wallet() {
+  return (
+    <section className="ld-section ld-wallet-section" aria-labelledby="wallet-title">
+      <div className="ld-wrap ld-split">
+        <div className="ld-head" data-reveal>
+          <span className="ld-eyebrow">Für deine Kunden</span>
+          <h2 id="wallet-title">Alle Lieblingsläden in einer Mappe.</h2>
+          <p>Deine Kunden sammeln die Karten mehrerer Läden in einer Kartenmappe auf ihrem Handy, ohne Konto und ohne Passwort. Deine Karte ist immer griffbereit, statt in einer Schublade mit Papierkarten zu verschwinden.</p>
+          <ul className="ld-checks">
+            <li><Smartphone size={17} aria-hidden="true" />Öffnet sich im Browser, keine App nötig</li>
+            <li><WalletCards size={17} aria-hidden="true" />Passt in Apple Wallet und Google Wallet</li>
+            <li><Layers size={17} aria-hidden="true" />Jeder Laden behält seine eigene Karte und seine Regeln</li>
+          </ul>
+        </div>
+        <div data-reveal style={{ '--d': '120ms' }}><CardStack /></div>
+      </div>
+    </section>
+  );
+}
+
+const planRows = [
+  ['Digitale Karte mit Rängen, im Browser und in Apple und Google Wallet', true, true],
+  ['Scanner und Buchung per Handy für dein Team', true, true],
+  ['Branchenvorlage mit vier Rängen und Rabattstaffel', true, true],
+  ['Auswertung mit Rückkehrquote, Heatmap und Chancenlisten', true, true],
+  ['Nähe-Momente in Apple Wallet', true, true],
+  ['QR-Aufsteller und Ersatzkarte bei Verlust', true, true],
+  ['Eigene Leistungen, Punkte, Ränge, Rabatte und Fristen', false, true],
+  ['Eigenes Logo als Kartendesign', false, true],
+];
+
+function Plans() {
+  return (
+    <section className="ld-section ld-light ld-plans" id="pakete" aria-labelledby="plans-title">
+      <div className="ld-wrap">
+        <div className="ld-head" data-reveal>
+          <span className="ld-eyebrow">Pakete</span>
+          <h2 id="plans-title">Zwei Pakete. Alles Wichtige ist dabei.</h2>
+          <p>Starte mit der bewährten Vorlage oder gestalte dein Programm selbst. Du kannst jederzeit wechseln, deine Kunden behalten Rang und Punkte.</p>
+        </div>
+        <div className="ld-plan-table" data-reveal>
+          <div className="ld-plan-cols" aria-hidden="true">
+            <span />
+            <div><h3>Standard</h3><p>Das komplette Treueprogramm mit Vorlage für deine Branche.</p></div>
+            <div className="hot"><span className="ld-plan-badge">Empfohlen</span><h3>Premium</h3><p>Alles aus Standard, dazu dein eigenes Programm und Design.</p></div>
+          </div>
+          <table>
+            <caption className="sr-only">Vergleich der Pakete Standard und Premium</caption>
+            <thead className="sr-only"><tr><th scope="col">Funktion</th><th scope="col">Standard</th><th scope="col">Premium</th></tr></thead>
+            <tbody>
+              {planRows.map(([label, standard, premium]) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  {[standard, premium].map((included, index) => (
+                    <td key={index} className={index ? 'hot' : undefined}>
+                      {included ? <Check size={18} aria-label="enthalten" /> : <Minus size={18} aria-label="nicht enthalten" />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="ld-plan-foot">
+            <p><strong>Pilotphase:</strong> Den Preis besprechen wir persönlich mit dir. Wir richten alles ein, liefern den Aufsteller und schulen dein Team.</p>
+            <a className="button primary" href="#kontakt">Pilotplatz anfragen <ArrowRight size={16} aria-hidden="true" /></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const trust = [
+  [UserRound, 'Wenig Daten', 'Name und Straße, mehr nicht. Die Straße dient nur dem Abgleich vor Ort, wenn eine verlorene Karte ersetzt wird.'],
+  [MapPinOff, 'Kein Standort-Tracking', 'Für Nähe-Momente prüft das iPhone selbst, ob der Laden in der Nähe ist. Bei uns kommt kein Standort an.'],
+  [LockKeyhole, 'Keine Werbung, kein Weiterverkauf', 'Die Daten deiner Kunden gehören zu deinem Laden. Andere Läden sehen sie nicht.'],
+  [Server, 'Betrieb in Frankfurt am Main', 'Anwendung und Datenbank laufen in einem Rechenzentrum in Deutschland.'],
+];
+
+const questions = [
+  { title: 'Brauche ich ein neues Kassensystem?', text: 'Nein. Dein Team bucht Punkte mit dem Handy in Rangvio. Bezahlt wird wie gewohnt an deiner Kasse.' },
+  { title: 'Müssen meine Kunden eine App installieren?', text: 'Nein. Die Karte öffnet sich direkt im Browser und lässt sich in Apple Wallet oder Google Wallet legen. Die Wallet-Anbindung richten wir für dich ein.' },
+  { title: 'Wie viel Zeit kostet das mein Team?', text: 'Ein Scan und ein Tippen pro Besuch, wenige Sekunden. Die Kasse sieht dabei sofort, welcher Rabatt für diesen Kunden gilt.' },
+  { title: 'Was kostet Rangvio?', text: 'In der Pilotphase besprechen wir den Preis persönlich und passend zu deinem Laden. Frag einfach ein Gespräch an.' },
+  { title: 'Was ist mit Kunden ohne Smartphone?', text: 'Die Karte braucht ein Smartphone mit Browser. Kunden ohne Smartphone bedienst du wie bisher, an deiner Kasse ändert sich nichts.' },
+  { title: 'Wie funktionieren die Nähe-Momente?', text: 'Liegt die Karte in Apple Wallet, zeigt das iPhone einen Hinweis auf dem Sperrbildschirm, wenn dein Kunde in der Nähe ist. Den Umkreis (100 bis 1.000 m), die Texte und Zeitfenster legst du fest. Das iPhone prüft die Nähe selbst, Rangvio sieht keinen Standort.' },
+  { title: 'Passt Rangvio zu meiner Branche?', text: 'Wenn deine Kunden wiederkommen sollen: ja. Barbershops, Cafés, Studios, Restaurants, Beauty und Einzelhandel. Du startest mit einer Vorlage für deine Branche.' },
+  { title: 'Was passiert, wenn ein Kunde seine Karte verliert?', text: 'Dein Team stellt nach einem kurzen Abgleich vor Ort eine Ersatzkarte aus. Rang und Punkte bleiben, die alte Karte wird gesperrt.' },
+  { title: 'Kann ich das Paket wechseln?', text: 'Ja. Wechselst du von Premium zu Standard, bleiben deine Regeln bestehen. Deine Kunden behalten in jedem Fall Rang und Punkte.' },
+];
+
+function Trust() {
+  return (
+    <section className="ld-section ld-light ld-trust" id="fragen" aria-labelledby="trust-title">
+      <div className="ld-wrap">
+        <div className="ld-head" data-reveal>
+          <span className="ld-eyebrow">Datenschutz</span>
+          <h2 id="trust-title">Vertrauen ist Teil des Programms.</h2>
+        </div>
+        <div className="ld-trust-grid">
+          {trust.map(([Icon, title, text], index) => (
             <article key={title} data-reveal style={{ '--d': index * 60 + 'ms' }}>
-              <span className="section-icon"><Icon size={20} aria-hidden="true" /></span>
+              <Icon size={22} aria-hidden="true" />
               <h3>{title}</h3>
               <p>{text}</p>
             </article>
           ))}
         </div>
-        <div className="ld-wallet" data-reveal>
-          <Smartphone size={22} aria-hidden="true" />
-          <p><strong>Kein Download nötig.</strong> Die Karte öffnet sich im Browser und lässt sich in Apple Wallet und Google Wallet legen, sobald die Anbindung für deinen Shop eingerichtet ist.</p>
-          <WalletCards size={22} aria-hidden="true" />
+        <div className="ld-faq-grid">
+          <div className="ld-head" data-reveal>
+            <span className="ld-eyebrow">Fragen</span>
+            <h2 id="faq-title">Gut zu wissen.</h2>
+            <p>Noch etwas offen? Frag uns im Pilotgespräch.</p>
+          </div>
+          <div className="ld-faq-list" data-reveal>
+            {questions.map(({ title, text }) => (
+              <details key={title}>
+                <summary>{title}<span aria-hidden="true" /></summary>
+                <p>{text}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-function Plans({ contactUrl }) {
+function Contact({ site }) {
+  const [sent, setSent] = useState(null);
+  const email = publicEmail(site.pilotContactEmail);
+  function submit(event) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const body = [
+      `Name: ${data.name}`, `Geschäft: ${data.business}`, `Branche: ${data.industry}`, `Telefon oder WhatsApp: ${data.phone}`,
+      data.note ? `\n${data.note}` : '',
+    ].join('\n');
+    if (email) {
+      window.location.href = `mailto:${email}?subject=${encodeURIComponent('Pilotgespräch Rangvio: ' + data.business)}&body=${encodeURIComponent(body)}`;
+      setSent('mail');
+    } else if (site.pilotContactUrl) {
+      window.open(site.pilotContactUrl, '_blank', 'noopener');
+      setSent('link');
+    } else setSent('missing');
+  }
   return (
-    <section className="ld-section ld-plans" id="pakete" aria-labelledby="plans-title">
-      <div className="ld-wrap">
-        <div className="ld-head" data-reveal>
-          <span className="kicker">Pakete</span>
-          <h2 id="plans-title">Klein anfangen. <em className="serif">Groß werden.</em></h2>
+    <section className="ld-contact" id="kontakt" aria-labelledby="contact-title">
+      <div className="ld-wrap ld-contact-grid">
+        <div className="ld-contact-copy" data-reveal>
+          <span className="ld-eyebrow">Pilotgespräch</span>
+          <h2 id="contact-title">Mach aus Besuchen <em className="serif">Gewohnheiten</em>.</h2>
+          <p>Erzähl uns kurz von deinem Laden. Wir melden uns persönlich, zeigen dir Rangvio und richten deinen Piloten ein.</p>
+          <ul className="ld-checks">
+            <li><Check size={17} aria-hidden="true" />Persönliches Gespräch, kein Verkaufsdruck</li>
+            <li><Check size={17} aria-hidden="true" />Einrichtung und Aufsteller übernehmen wir</li>
+            <li><Check size={17} aria-hidden="true" />Deine Kundendaten bleiben bei deinem Laden</li>
+          </ul>
+          <a className="ld-text-link" href={shopLoginHref}>Lieber erst selbst klicken? {loginLabel === 'Login' ? 'Zum Login' : 'Inhaber-Demo öffnen'} <ArrowRight size={15} aria-hidden="true" /></a>
         </div>
-        <div className="ld-plan-grid">
-          <article className="ld-plan" data-reveal>
-            <h3>Standard</h3>
-            <p>Das komplette Treueprogramm mit bewährter Vorlage für deine Branche.</p>
-            <ul>
-              {['Digitale Rang-Karte für jeden Gast', 'Scanner und Buchung für dein Team', 'Vier Ränge mit Rabattstaffel', 'QR-Aufsteller zum Ausdrucken', 'Ersatzkarte nach Abgleich'].map((item) => <li key={item}><Check size={16} aria-hidden="true" />{item}</li>)}
-            </ul>
-          </article>
-          <article className="ld-plan ld-plan-hot" data-reveal>
-            <span className="ld-plan-badge">Empfohlen</span>
-            <h3>Premium</h3>
-            <p>Alles aus Standard. Plus volle Kontrolle über dein Programm.</p>
-            <ul>
-              {['Eigene Leistungen und Punkte', 'Eigene Rangnamen und Stufen', 'Rabatte je Rang und Leistung', 'Verfallsfristen je Rang', 'Selbst pflegen als Inhaber'].map((item) => <li key={item}><Check size={16} aria-hidden="true" />{item}</li>)}
-            </ul>
-          </article>
-        </div>
-        <p className="ld-plan-note" data-reveal>Preise besprechen wir im Pilotgespräch.{contactUrl && <> <a href={contactUrl} rel="noreferrer">Jetzt anfragen <ArrowRight size={14} aria-hidden="true" /></a></>}</p>
-      </div>
-    </section>
-  );
-}
-
-const questions = [
-  { title: 'Brauche ich ein neues Kassensystem?', text: 'Nein. Dein Team bucht Treuepunkte in Rangvio. Bezahlt wird wie gewohnt an deiner Kasse.' },
-  { title: 'Müssen meine Kunden eine App installieren?', text: 'Nein. Die Karte öffnet sich direkt im Browser. Ist die Wallet-Anbindung eingerichtet, lässt sie sich auch in Apple Wallet oder Google Wallet speichern.' },
-  { title: 'Passt Rangvio zu meiner Branche?', text: 'Wenn deine Kunden wiederkommen sollen: ja. Barbershops, Cafés, Studios, Restaurants, Beauty, Einzelhandel. Du startest mit einer Vorlage für deine Branche und passt sie mit Premium frei an.' },
-  { title: 'Wer legt Punkte, Ränge und Rabatte fest?', text: 'Im Standard-Paket startest du mit einer Vorlage. Mit Premium bestimmst du Leistungen, Punkte, Ränge und Rabatte selbst.' },
-  { title: 'Was passiert, wenn ein Kunde seine Karte verliert?', text: 'Dein Team stellt nach einem persönlichen Abgleich vor Ort eine Ersatzkarte aus. Rang und Punkte bleiben, die alte Karte wird gesperrt.' },
-];
-
-function Questions() {
-  return (
-    <section className="ld-section ld-faq" aria-labelledby="faq-title">
-      <div className="ld-wrap ld-faq-grid">
-        <div className="ld-head" data-reveal>
-          <span className="kicker">Fragen</span>
-          <h2 id="faq-title">Gut zu <em className="serif">wissen</em>.</h2>
-        </div>
-        <div className="ld-faq-list" data-reveal>
-          {questions.map(({ title, text }) => (
-            <details key={title}>
-              <summary>{title}<span aria-hidden="true" /></summary>
-              <p>{text}</p>
-            </details>
-          ))}
-        </div>
+        <form className="ld-form" onSubmit={submit} data-reveal style={{ '--d': '120ms' }}>
+          <label><span>Dein Name</span><input name="name" required autoComplete="name" /></label>
+          <label><span>Name deines Geschäfts</span><input name="business" required autoComplete="organization" /></label>
+          <label><span>Branche</span>
+            <select name="industry" defaultValue="Barbershop">
+              {industries.map((item) => <option key={item.id}>{item.label === 'Laden' ? 'Einzelhandel' : item.label}</option>)}
+              <option>Andere</option>
+            </select>
+          </label>
+          <label><span>Telefon oder WhatsApp</span><input name="phone" required type="tel" autoComplete="tel" /></label>
+          <label className="wide"><span>Was ist dir wichtig? <small>(optional)</small></span><textarea name="note" rows="3" /></label>
+          <button className="button primary large wide" type="submit">Pilotgespräch anfragen <ArrowRight size={18} aria-hidden="true" /></button>
+          <p className="wide ld-form-note" role="status">
+            {sent === 'mail' && 'Dein E-Mail-Programm öffnet sich mit deiner Anfrage. Du musst sie nur noch absenden.'}
+            {sent === 'link' && 'Die Terminbuchung hat sich in einem neuen Tab geöffnet.'}
+            {sent === 'missing' && 'Vorschau: Für diese Seite ist noch keine Kontaktadresse hinterlegt.'}
+            {!sent && 'Wir nutzen deine Angaben nur, um uns bei dir zu melden.'}
+          </p>
+        </form>
       </div>
     </section>
   );
@@ -309,9 +455,13 @@ function Questions() {
 
 export function Landing() {
   const allowMotion = useMotionAllowed();
+  const sticky = useStickyCta();
   const [industry, setIndustry] = useState(industries[0]);
   const [site, setSite] = useState(() => staticPreview ? {
     pilotContactUrl: publicHttpsUrl(import.meta.env.VITE_PREVIEW_CONTACT_URL)?.href,
+    pilotContactEmail: publicEmail(import.meta.env.VITE_PREVIEW_CONTACT_EMAIL),
+    imprintUrl: publicHttpsUrl(import.meta.env.VITE_PREVIEW_IMPRINT_URL)?.href,
+    privacyUrl: publicHttpsUrl(import.meta.env.VITE_PREVIEW_PRIVACY_URL)?.href,
   } : {});
   useReveal();
   useEffect(() => {
@@ -322,39 +472,35 @@ export function Landing() {
   }, []);
 
   return (
-    <div className="ld-page grain">
+    <div className="ld-page">
       <SalesHeader />
       <main id="main">
-        <Hero industry={industry} setIndustry={setIndustry} allowMotion={allowMotion} contactUrl={site.pilotContactUrl} />
-        <Moments industry={industry} />
+        <Hero allowMotion={allowMotion} />
+        <Facts />
+        <Steps />
         <Demo industry={industry} setIndustry={setIndustry} />
-        <Materials />
-        <Owners />
-        <Plans contactUrl={site.pilotContactUrl} />
-        <Questions />
-        <section className="ld-final" aria-labelledby="final-title">
-          <div className="ld-wrap" data-reveal>
-            <h2 id="final-title">Mach aus Besuchen <em className="serif">Gewohnheiten</em>.</h2>
-            <div className="ld-actions">
-              {site.pilotContactUrl ? <a className="button primary large" href={site.pilotContactUrl} rel="noreferrer">Pilotgespräch anfragen <ArrowRight size={18} aria-hidden="true" /></a>
-                : <a className="button primary large" href="#demo">Demo ausprobieren <ArrowRight size={18} aria-hidden="true" /></a>}
-              <a className="button outline large" href={shopLoginHref}>Shop-Login</a>
-            </div>
-            {staticPreview && !previewAppUrl && <p className="fine">Vorschau: Shop-Login und Kundenkarte laufen hier mit Beispieldaten direkt im Browser.</p>}
-          </div>
-        </section>
+        <Insights />
+        <Moments allowMotion={allowMotion} />
+        <BrandSection />
+        <Wallet />
+        <Plans />
+        <Trust />
+        <Contact site={site} />
       </main>
       <footer className="ld-footer">
         <div className="ld-wrap ld-footer-inner">
           <div className="footer-identity"><Brand /><ProductCredit design /></div>
           <nav aria-label="Weitere Links">
-            {site.privacyUrl && <a href={site.privacyUrl} rel="noreferrer">Datenschutz</a>}
             {site.imprintUrl && <a href={site.imprintUrl} rel="noreferrer">Impressum</a>}
-            <a href="#demo">Demo</a>
-            <a href={shopLoginHref}>Shop-Login</a>
+            {site.privacyUrl && <a href={site.privacyUrl} rel="noreferrer">Datenschutz</a>}
+            <a href="#kontakt">Kontakt</a>
+            <a href={shopLoginHref}>{loginLabel}</a>
           </nav>
         </div>
       </footer>
+      <div className="ld-sticky" data-visible={sticky || undefined} aria-hidden={!sticky}>
+        <a className="button primary large" href="#kontakt" tabIndex={sticky ? 0 : -1}>Kostenloses Pilotgespräch <ArrowRight size={18} aria-hidden="true" /></a>
+      </div>
     </div>
   );
 }
