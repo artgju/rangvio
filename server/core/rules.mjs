@@ -166,7 +166,7 @@ export function viewShop(shop) {
 }
 
 function brandSettings(shop) {
-  const { style = 'foil', position = 'center', scale = 1, corner = true, logo } = shop.brand ?? {};
+  const { style = 'foil', position = 'right', scale = 1, corner = true, logo } = shop.brand ?? {};
   return { style, position, scale, corner, hasLogo: Boolean(logo) };
 }
 

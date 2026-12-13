@@ -99,8 +99,18 @@ export function Monogram({ name = '', className = '' }) {
  * Die Rangvio-Karte. Material, Glanz und Insignie ergeben sich aus dem Rang.
  * Größe folgt der Breite des Elternelements.
  */
+/** Eigenes Logo eines Premium-Shops: als Folie, Prägung, Muster oder im Original. */
+export function BrandLayer({ brand }) {
+  if (!brand?.logoUrl) return null;
+  const position = brand.style === 'pattern' ? 'full' : brand.position;
+  return (
+    <span className="lc-brand" data-style={brand.style} data-position={position}
+      style={{ '--logo': `url("${brand.logoUrl}")`, '--logo-scale': brand.scale ?? 1 }} aria-hidden="true"><i /></span>
+  );
+}
+
 export function LoyaltyCard({
-  shop, rank, material = 'graphite', tier = 0, holder, meta, label = 'Rang',
+  shop, rank, material = 'graphite', tier = 0, holder, meta, label = 'Rang', brand = null,
   interactive = true, className = '', children, ...rest
 }) {
   const face = useRef(null);
@@ -110,9 +120,12 @@ export function LoyaltyCard({
       <div ref={face} className="lc" data-material={material}>
         <span className="lc-texture" aria-hidden="true" />
         <span className="lc-rings" aria-hidden="true" />
+        <BrandLayer brand={brand} />
         <span className="lc-sheen" aria-hidden="true" />
         <div className="lc-top">
-          <span className="lc-shop"><Monogram name={shop} className="lc-monogram" /><span>{shop}</span></span>
+          <span className="lc-shop">{brand?.logoUrl && brand.corner !== false
+            ? <span className="lc-brand-mark" style={{ '--logo': `url("${brand.logoUrl}")` }} aria-hidden="true" />
+            : <Monogram name={shop} className="lc-monogram" />}<span>{shop}</span></span>
           <Insignia tier={tier} />
         </div>
         <div className="lc-rank">

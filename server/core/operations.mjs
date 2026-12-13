@@ -6,7 +6,7 @@ import {
 import { ApiError, boolean, expiryFor, industries, invalid, standardProgram, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
 
 import { computeInsights } from './analytics-rules.mjs';
-import { validateBrand } from './brand-rules.mjs';
+import { validateBrand, viewBrand } from './brand-rules.mjs';
 import { validateNearby, windowKey } from './nearby-rules.mjs';
 
 const own = (value, key) => Object.hasOwn(value, key);
@@ -230,7 +230,7 @@ export function createOperations(db, { clock, demo }) {
 
     async publicShop(slug) {
       const shop = await requireShop(db, slug, false, 'slug');
-      return { shop: { slug: shop.slug, name: shop.name, active: shop.active && await platformActive(db) } };
+      return { shop: { slug: shop.slug, name: shop.name, brand: viewBrand(shop), active: shop.active && await platformActive(db) } };
     },
 
     async register(slug, input) {

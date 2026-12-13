@@ -39,6 +39,7 @@ export function currentPath() {
   else if (hash === 'karte') path = cardToken ? '/c/' + cardToken : '/app';
   else if (views.has(hash)) path = views.get(hash);
   else if (hash === 'app') path = '/app';
+  else if (hash === 'karten') path = '/karten';
   else if (hash.startsWith('s-')) path = '/s/' + hash.slice(2);
   else if (hash.startsWith('demo-kunde-')) path = '/demo/kunde/' + hash.slice(11);
   if (path) lastPath = path;

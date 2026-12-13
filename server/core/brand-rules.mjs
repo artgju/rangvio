@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 /** Premium-Kartendesign: eigenes Logo als Prägung, Folie, Muster oder im Original. */
 export const brandStyles = ['foil', 'emboss', 'pattern', 'original'];
-export const brandPositions = ['center', 'right', 'full'];
+export const brandPositions = ['right', 'center', 'full'];
 export const maxLogoBytes = 600 * 1024;
 
 const fail = (message) => { const error = new Error(message); error.invalid = true; throw error; };
@@ -23,7 +23,7 @@ export function validateBrand(input, before = {}) {
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const style = source.style ?? before.style ?? 'foil';
   if (!brandStyles.includes(style)) fail('Wähle eine Logo-Wirkung.');
-  const position = source.position ?? before.position ?? 'center';
+  const position = source.position ?? before.position ?? 'right';
   if (!brandPositions.includes(position)) fail('Wähle eine Logo-Position.');
   const scale = Math.round(Number(source.scale ?? before.scale ?? 1) * 100) / 100;
   if (!Number.isFinite(scale) || scale < 0.4 || scale > 1.6) fail('Die Logogröße liegt zwischen 40 und 160 %.');

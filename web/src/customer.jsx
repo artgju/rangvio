@@ -4,6 +4,8 @@ import { api, cardHref, formatDate, pointLabel, publicShopPath, segment } from '
 import { Brand, Button, CopyField, Field, Footer, Loading, Notice, QrImage } from './ui.jsx';
 import { Insignia, LoyaltyCard, Stamp, materialFor, materialNames } from './card.jsx';
 import { isDemoView, link } from './nav.js';
+import { rememberCard } from './cards-store.js';
+import { CardsSwitch } from './cards.jsx';
 import './customer.css';
 
 function CustomerPage({ demo = false, shop, children }) {
@@ -73,7 +75,7 @@ export function Registration({ slug }) {
     <CustomerPage shop={shop?.name}>
       <main id="main" className="rc-main rc-container rc-enroll">
         <div className="rc-enroll-card">
-          <LoyaltyCard shop={shop?.name ?? ' '} rank="Mitglied" label="Dein Status ab heute" holder={name.trim()} meta="Nr. 0001" material="graphite" />
+          <LoyaltyCard brand={shop?.brand} shop={shop?.name ?? ' '} rank="Mitglied" label="Dein Status ab heute" holder={name.trim()} meta="Nr. 0001" material="graphite" />
           <p className="rc-enroll-hint"><Sparkles size={14} aria-hidden="true" />Deine Karte entsteht, während du tippst.</p>
         </div>
         <section className="rc-form-section">
@@ -136,7 +138,7 @@ function Ascension({ card, material, onClose }) {
         <span className="kicker">Aufgestiegen</span>
         <h2 id="ascension-title">Willkommen in <em className="serif">{card.rank.name}</em>.</h2>
         <div className="rc-ascension-card">
-          <LoyaltyCard shop={card.shopName} rank={card.rank.name} material={material} tier={card.rankIndex} holder={card.name} meta={materialNames[material]} />
+          <LoyaltyCard brand={card.brand} shop={card.shopName} rank={card.rank.name} material={material} tier={card.rankIndex} holder={card.name} meta={materialNames[material]} />
         </div>
         <p>Deine Karte trägt jetzt {materialNames[material]}. Deine neuen Vorteile gelten ab dem nächsten Besuch.</p>
         <Button ref={close} className="large" onClick={onClose}>Karte ansehen <ArrowRight size={18} /></Button>
@@ -200,7 +202,10 @@ export function CustomerCard({ token }) {
       setBusy(true);
       try {
         const { card } = await api('/public/cards/' + segment(token), { signal: active.signal });
-        if (!active.signal.aborted) setCard(card);
+        if (!active.signal.aborted) {
+          setCard(card);
+          rememberCard(token, card);
+        }
       } catch (err) {
         if (err.name === 'AbortError') return;
         if (err.status && err.status < 500) setCard(null);
@@ -263,12 +268,13 @@ export function CustomerCard({ token }) {
         {card && view && (
           <div className="rc-layout">
             <section className="rc-hero" aria-label={'Kundenkarte für ' + card.shopName}>
+              <CardsSwitch current={token} />
               <header className="rc-greeting">
                 <p>{greeting()},</p>
                 <h1><em className="serif">{firstName(card.name)}</em><span className="ember">.</span></h1>
                 <button type="button" className="rc-refresh" onClick={() => window.dispatchEvent(new Event('rangvio:refresh'))} aria-label="Treuekarte aktualisieren" data-busy={busy || undefined}><RefreshCw size={16} /></button>
               </header>
-              <LoyaltyCard key={moment?.id} className={moment?.kind === 'stamp' ? 'lc-bump' : ''}
+              <LoyaltyCard brand={card.brand} key={moment?.id} className={moment?.kind === 'stamp' ? 'lc-bump' : ''}
                 shop={card.shopName} rank={card.rank.name} material={view.material} tier={view.rankIndex}
                 holder={card.name} meta={card.nextRank ? `${pointLabel(card.points)} / ${pointLabel(view.goal)}` : `${pointLabel(card.points)} Pkt.`}>
                 {moment?.kind === 'stamp' && <Stamp note="Punkte">+{pointLabel(moment.points)}</Stamp>}

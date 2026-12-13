@@ -3,7 +3,10 @@
  * (GitHub Pages, private Vorschau, Handy) vollständig ausprobiert werden können.
  * Alle Daten sind erfunden und bleiben im Browser.
  */
-const KEY = 'rangvio:preview:v1';
+import { computeInsights } from '../../server/core/analytics-rules.mjs';
+import { defaultNearby, validateNearby } from '../../server/core/nearby-rules.mjs';
+
+const KEY = 'rangvio:preview:v2';
 const PASSWORD = 'Rangvio-Lokal!2026';
 const DAY = 86_400_000;
 
@@ -35,11 +38,21 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const firstNames = ['Lena', 'Jonas', 'Aylin', 'Noah', 'Mia', 'Elias', 'Sofia', 'Luca', 'Emma', 'Ben', 'Hannah', 'Can', 'Lea', 'Finn', 'Zoe', 'Mats', 'Nora', 'Emir'];
 const lastNames = ['Hoffmann', 'Yilmaz', 'Schulz', 'Becker', 'Wagner', 'Krüger', 'Neumann', 'Demir', 'Wolf', 'Braun', 'Keller', 'Lange'];
 
+/** Beispiel-Logo für Studio Nord: ein Wappen mit Kompassnadel, nur für die Vorschau. */
+const sampleLogo = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g fill="none" stroke="#000" stroke-width="10" stroke-linejoin="round"><path d="M100 10 L176 40 V104 C176 148 142 176 100 192 C58 176 24 148 24 104 V40 Z"/><path d="M100 46 L120 104 L100 154 L80 104 Z" fill="#000"/><path d="M58 104 H142"/></g></svg>',
+);
+
 function seed() {
   const now = Date.now();
   const shops = [
-    { id: id(), slug: 'studio-nord', name: 'Studio Nord', tier: 'premium', active: true, selfManage: true, revision: 1, program: program('barber') },
-    { id: id(), slug: 'kaffeebar-ost', name: 'Kaffeebar Ost', tier: 'standard', active: true, selfManage: false, revision: 1, program: program('cafe') },
+    {
+      id: id(), slug: 'studio-nord', name: 'Studio Nord', tier: 'premium', active: true, selfManage: true, revision: 1, program: program('barber'),
+      brand: { style: 'foil', position: 'right', scale: 1, corner: true, logo: sampleLogo },
+      nearby: { ...defaultNearby(), enabled: true, locations: [{ id: 'loc-1', label: 'Studio Nord', latitude: 53.5605, longitude: 9.9621 }],
+        windows: [{ id: 'win-1', label: 'Ruhige Stunde', days: [2, 3, 4], from: '14:00', to: '16:00', on: true, text: 'Gerade ruhig bei {shop}, {vorname}. Komm ohne Wartezeit vorbei.' }] },
+    },
+    { id: id(), slug: 'kaffeebar-ost', name: 'Kaffeebar Ost', tier: 'standard', active: true, selfManage: false, revision: 1, program: program('cafe'), brand: {}, nearby: defaultNearby() },
   ];
   const staff = [
     { id: id(), email: 'admin@rangvio.test', role: 'admin', shopId: null, active: true },
@@ -47,20 +60,43 @@ function seed() {
     { id: id(), email: 'barber-a@rangvio.test', role: 'barber', shopId: shops[0].id, active: true },
     { id: id(), email: 'inhaber-b@rangvio.test', role: 'owner', shopId: shops[1].id, active: true },
     { id: id(), email: 'barber-b@rangvio.test', role: 'barber', shopId: shops[1].id, active: true },
+    { id: id(), email: 'deniz@studio-nord.test', role: 'barber', shopId: shops[0].id, active: true },
+    { id: id(), email: 'sam@studio-nord.test', role: 'barber', shopId: shops[0].id, active: true },
   ];
   const state = { platformActive: true, shops, staff, customers: [], bookings: [], session: null };
   let n = 7;
   const rand = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+  // Öffnungszeiten-Gewichte: Di bis Sa, nachmittags und am Samstagmittag am vollsten.
+  const hourWeights = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 2, 2, 3, 4, 5, 5, 3, 1, 0, 0, 0];
+  const dayWeights = [0.3, 0.8, 1, 1, 1.3, 1.6, 0];
+  const pickHour = () => {
+    const total = hourWeights.reduce((sum, weight) => sum + weight, 0);
+    let roll = rand() * total;
+    return hourWeights.findIndex((weight) => (roll -= weight) < 0);
+  };
+  const visitAt = (daysAgo) => {
+    const date = new Date(now - daysAgo * DAY);
+    let weekday = (date.getDay() + 6) % 7;
+    while (dayWeights[weekday] === 0 || rand() > dayWeights[weekday] / 1.6) { date.setDate(date.getDate() - 1); weekday = (date.getDay() + 6) % 7; }
+    date.setHours(pickHour(), Math.floor(rand() * 60), 0, 0);
+    return Math.min(now - 3_600_000, date.getTime());
+  };
   for (const shop of shops) {
-    const count = shop === shops[0] ? 38 : 24;
+    const main = shop === shops[0];
+    const count = main ? 64 : 26;
+    const team = staff.filter((member) => member.shopId === shop.id && member.role === 'barber');
     for (let i = 0; i < count; i += 1) {
-      const name = shop === shops[0] && i === 0 ? 'Mika Weber' : `${firstNames[Math.floor(rand() * firstNames.length)]} ${lastNames[Math.floor(rand() * lastNames.length)]}`;
-      const customer = newCustomer(state, shop, name, 'Musterweg ' + (i + 1), now - (40 + rand() * 120) * DAY);
-      const visits = customer.name === 'Mika Weber' ? 9 : Math.floor(rand() * 9);
-      for (let v = 0; v < visits; v += 1) {
-        const at = now - (customer.name === 'Mika Weber' ? (visits - v) * 9 * DAY + 3 * 3600_000 : rand() * 40 * DAY);
+      const name = i === 0 ? 'Mika Weber' : `${firstNames[Math.floor(rand() * firstNames.length)]} ${lastNames[Math.floor(rand() * lastNames.length)]}`;
+      const joined = i === 0 ? 120 : 2 + rand() * (main ? 110 : 80);
+      const customer = newCustomer(state, shop, name, 'Musterweg ' + (i + 1), now - joined * DAY);
+      const rhythm = 7 + rand() * 28;
+      const lapsed = rand() < 0.18;
+      const times = [];
+      for (let ago = joined - rand() * 4; ago > (lapsed ? 35 + rand() * 30 : 0.5); ago -= rhythm * (0.7 + rand() * 0.6)) times.push(visitAt(ago));
+      if (i === 0) times.splice(0, times.length, ...Array.from({ length: 9 }, (_, v) => visitAt((9 - v) * 9 + 0.2)));
+      for (const at of times.sort((x, y) => x - y)) {
         const services = [shop.program.services[0].id, ...(rand() > .6 ? [shop.program.services[1].id] : []), ...(rand() > .8 ? [shop.program.services[2].id] : [])];
-        book(state, shop, customer, services, staff[2].id, at);
+        book(state, shop, customer, services, team[Math.floor(rand() * team.length)].id, at);
       }
     }
   }
@@ -122,9 +158,18 @@ class MockError extends Error {
 }
 const fail = (status, message) => { throw new MockError(status, message); };
 
+function viewBrand(shop) {
+  const brand = shop.brand ?? {};
+  if (shop.tier !== 'premium' || !brand.logo) return null;
+  return { logoUrl: brand.logo, style: brand.style ?? 'foil', position: brand.position ?? 'right', scale: brand.scale ?? 1, corner: brand.corner !== false };
+}
+
 const viewShop = (shop) => ({
   id: shop.id, slug: shop.slug, name: shop.name, tier: shop.tier, active: shop.active, selfManage: shop.selfManage,
   programRevision: String(shop.revision), services: clone(shop.program.services), ranks: clone(shop.program.ranks),
+  brand: viewBrand(shop),
+  brandSettings: { style: shop.brand?.style ?? 'foil', position: shop.brand?.position ?? 'right', scale: shop.brand?.scale ?? 1, corner: shop.brand?.corner !== false, hasLogo: Boolean(shop.brand?.logo) },
+  nearby: { ...defaultNearby(), ...clone(shop.nearby ?? {}) },
 });
 
 function activity(state, customer) {
@@ -151,6 +196,7 @@ function viewCard(state, customer, withToken = true) {
     expiryAt: customer.expiryAt ? new Date(customer.expiryAt).toISOString() : null,
     revision: customer.revision, services: clone(shop.program.services.filter((service) => service.active)),
     activity: activity(state, customer),
+    brand: viewBrand(shop),
   };
 }
 
@@ -186,32 +232,14 @@ const byQr = (state, shop, code) => state.customers.find((item) => item.shopId =
   ?? fail(404, 'Keine gültige Karte für diesen Shop gefunden.');
 const key = (value) => String(value ?? '').trim().toLocaleLowerCase('de-DE').replace(/\s+/g, ' ');
 
-function insights(state, shop) {
-  const now = Date.now();
-  const since = now - 30 * DAY;
-  const start = new Date(now - 13 * DAY);
-  start.setHours(0, 0, 0, 0);
-  const members = state.customers.filter((item) => item.shopId === shop.id);
-  const recent = state.bookings.filter((entry) => entry.shopId === shop.id && entry.at >= since);
-  const daily = Array.from({ length: 14 }, (_, offset) => {
-    const from = start.getTime() + offset * DAY;
-    const day = new Date(from);
-    return { day: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`, visits: state.bookings.filter((entry) => entry.shopId === shop.id && entry.at >= from && entry.at < from + DAY).length };
+function insights(state, shop, days) {
+  const staffName = new Map(state.staff.map((member) => [member.id, member.email.split('@')[0]]));
+  return computeInsights({
+    now: Date.now(), days, ranks: shop.program.ranks, services: shop.program.services,
+    customers: state.customers.filter((item) => item.shopId === shop.id).map((item) => ({ id: item.id, name: item.name, rankId: item.rankId, points: item.points, createdAt: item.createdAt })),
+    bookings: state.bookings.filter((entry) => entry.shopId === shop.id).map((entry) => ({ ...entry, staffName: staffName.get(entry.staffId) ?? null })),
+    walletCards: Math.round(state.customers.filter((item) => item.shopId === shop.id).length * 0.62),
   });
-  return {
-    members: members.length,
-    visits30: recent.length,
-    points30: recent.reduce((sum, entry) => sum + entry.points, 0),
-    rankUps30: recent.filter((entry) => entry.previousRank !== entry.rank).length,
-    regulars30: new Set(recent.map((entry) => entry.customerId)).size,
-    ranks: shop.program.ranks.map((rank) => ({ id: rank.id, name: rank.name, members: members.filter((item) => item.rankId === rank.id).length })),
-    daily,
-    recent: state.bookings.filter((entry) => entry.shopId === shop.id).sort((a, b) => b.at - a.at).slice(0, 8).map((entry) => ({
-      name: state.customers.find((item) => item.id === entry.customerId)?.name ?? 'Gast',
-      services: entry.services.map((service) => service.name), points: entry.points,
-      rankUp: entry.previousRank !== entry.rank ? entry.rank : null, bookedAt: new Date(entry.at).toISOString(),
-    })),
-  };
 }
 
 function handle(state, method, path, body) {
@@ -229,7 +257,7 @@ function handle(state, method, path, body) {
   if (a === 'session' && b === 'logout') { state.session = null; return sessionView(state); }
   if (a === 'public' && b === 'shops') {
     const shop = state.shops.find((item) => item.slug === c) ?? fail(404, 'Shop nicht gefunden.');
-    if (!d) return { shop: { slug: shop.slug, name: shop.name, active: shop.active && state.platformActive } };
+    if (!d) return { shop: { slug: shop.slug, name: shop.name, brand: viewBrand(shop), active: shop.active && state.platformActive } };
     open(state, shop);
     const name = String(body.name ?? '').trim();
     const street = String(body.street ?? '').trim();
@@ -237,6 +265,18 @@ function handle(state, method, path, body) {
     if (street.length < 2) fail(400, 'Gib deine Straße mit Hausnummer ein.');
     const existing = state.customers.find((item) => item.shopId === shop.id && key(item.name) === key(name) && key(item.street) === key(street));
     return { card: viewCard(state, existing ?? newCustomer(state, shop, name, street)) };
+  }
+  if (a === 'public' && b === 'cards' && !c && method === 'POST') {
+    const tokens = Array.isArray(body.tokens) ? body.tokens.slice(0, 20) : [];
+    return {
+      cards: tokens.map((token) => {
+        const customer = state.customers.find((item) => item.token === token);
+        if (!customer) return { token, missing: true };
+        const shop = state.shops.find((item) => item.id === customer.shopId);
+        if (!shop.active || !state.platformActive) return { token, paused: true, shopName: shop.name };
+        return viewCard(state, customer);
+      }),
+    };
   }
   if (a === 'public' && b === 'cards') {
     const customer = state.customers.find((item) => item.token === c) ?? fail(404, 'Diese Karte ist nicht mehr gültig.');
@@ -329,7 +369,30 @@ function handle(state, method, path, body) {
   }
   if (c === 'insights') {
     if (user.role === 'barber') fail(403, 'Du hast dafür keine Berechtigung.');
-    return { insights: insights(state, shop) };
+    const days = Number(new URLSearchParams(path.split('?')[1] ?? '').get('days') ?? 30);
+    return { insights: insights(state, shop, days) };
+  }
+  if (c === 'nearby' && method === 'PUT') {
+    if (user.role === 'barber') fail(403, 'Du hast dafür keine Berechtigung.');
+    try {
+      shop.nearby = validateNearby(body, shop.nearby ?? {});
+    } catch (error) {
+      fail(400, error.message);
+    }
+    return { shop: viewShop(shop) };
+  }
+  if (c === 'brand' && method === 'PUT') {
+    if (user.role === 'barber') fail(403, 'Du hast dafür keine Berechtigung.');
+    if (shop.tier !== 'premium') fail(403, 'Ein eigenes Logo auf der Karte gibt es mit Premium.');
+    const next = { ...(shop.brand ?? {}) };
+    for (const field of ['style', 'position', 'scale', 'corner']) if (field in body) next[field] = body[field];
+    if (body.logo === null) next.logo = null;
+    else if (typeof body.logo === 'string') {
+      if (!/^data:image\/(png|webp);base64,/.test(body.logo)) fail(400, 'Lade dein Logo als PNG oder WebP hoch.');
+      next.logo = body.logo;
+    }
+    shop.brand = next;
+    return { shop: viewShop(shop) };
   }
   if (c === 'demo-rank') {
     open(state, shop);

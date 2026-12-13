@@ -1,0 +1,40 @@
+/* Kartenmappe: alle Karten eines Gastes, gestapelt wie im Wallet */
+.cw-main { max-width: 560px; }
+.cw-head { display: grid; gap: 10px; animation: rise .6s var(--ease) both; }
+.cw-head h1 { font-size: clamp(40px, 9vw, 64px); letter-spacing: -.05em; line-height: .95; }
+.cw-head h1 em { color: var(--ember); font-weight: 400; }
+.cw-lede { color: var(--muted); font-size: 15.5px; max-width: 46ch; }
+.cw-lede strong { color: var(--paper); }
+
+.cw-stack { list-style: none; margin: 18px 0 0; padding: 0 0 12px; display: grid; }
+.cw-item { position: relative; margin-top: -42%; transition: margin .55s var(--spring), transform .55s var(--spring), opacity .3s; animation: cw-in .8s var(--spring) both; animation-delay: calc(var(--i) * 70ms); }
+.cw-item:first-child { margin-top: 0; }
+.cw-stack[data-open] .cw-item:not([data-open]) { transform: scale(.94); opacity: .55; }
+.cw-item[data-open] { margin-bottom: 44%; z-index: 2; }
+.cw-item[data-open] + .cw-item { margin-top: 0; }
+.cw-card-button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; border-radius: 6%; }
+.cw-card-button .lc { box-shadow: inset 0 0 0 1px var(--rim), inset 0 1px 0 rgba(255, 255, 255, .22), 0 -2cqw 6cqw -2cqw rgba(0, 0, 0, .6), 0 6cqw 12cqw -4cqw var(--glow); }
+.cw-item:not([data-open]) .cw-card-button:hover { transform: translateY(-6px); }
+.cw-card-button { transition: transform .35s var(--spring); }
+.cw-actions { position: absolute; left: 0; right: 0; top: calc(100% + 14px); display: grid; gap: 12px; animation: rise .4s var(--ease) both; }
+.cw-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+@keyframes cw-in { from { opacity: 0; transform: translateY(40px) rotateX(16deg); } }
+
+.cw-demo { margin-top: 24px; padding: 20px; border-radius: 20px; border: 1px dashed rgba(214, 185, 140, .3); display: grid; gap: 10px; color: var(--muted); }
+
+.cw-switch {
+  display: inline-flex; align-items: center; gap: 8px; justify-self: start;
+  padding: 8px 14px 8px 10px; border-radius: 99px; border: 1px solid var(--line-2);
+  color: var(--paper); text-decoration: none; font-size: 13.5px; background: rgba(255, 255, 255, .03);
+  transition: border-color .2s, transform .3s var(--spring);
+}
+.cw-switch:hover { border-color: rgba(214, 185, 140, .5); transform: translateY(-1px); }
+.cw-switch b { min-width: 20px; height: 20px; border-radius: 99px; display: inline-grid; place-items: center; background: var(--ember); color: var(--ink); font: 600 11.5px/1 var(--mono); }
+.cw-switch-stack { display: inline-flex; }
+.cw-switch-stack i { width: 18px; height: 12px; border-radius: 3px; margin-left: -8px; box-shadow: 0 0 0 1.5px var(--ink); background: linear-gradient(135deg, #2b292f, #141317); }
+.cw-switch-stack i:first-child { margin-left: 0; }
+.cw-switch-stack i[data-material='bronze'] { background: linear-gradient(135deg, #c98a5a, #7a4321); }
+.cw-switch-stack i[data-material='silver'] { background: linear-gradient(135deg, #f2f3f5, #9b9fa7); }
+.cw-switch-stack i[data-material='gold'] { background: linear-gradient(135deg, #ffe29a, #b27a1c); }
+.cw-switch-stack i[data-material='platinum'] { background: linear-gradient(135deg, #f7fbff, #a9b6c4); }
+.cw-switch-stack i[data-material='obsidian'] { background: linear-gradient(135deg, #26222c, #050506); box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 1px rgba(214, 185, 140, .5); }

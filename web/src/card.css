@@ -130,3 +130,49 @@
   .lc, .lc[data-live] { transition: none; }
   .lc-stamp, .lc-stamp-ring, .lc-scene.lc-bump .lc { animation: none; }
 }
+
+/* Premium: eigenes Logo im Material der Karte */
+.lc-brand { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.lc-brand i {
+  position: absolute; display: block;
+  -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+}
+.lc-brand[data-position='right'] i { right: -4cqw; top: 50%; width: calc(58cqw * var(--logo-scale)); height: calc(46cqw * var(--logo-scale)); transform: translateY(-54%) rotate(-7deg); }
+.lc-brand[data-position='center'] i { left: 50%; top: 44%; width: calc(64cqw * var(--logo-scale)); height: calc(36cqw * var(--logo-scale)); transform: translate(-50%, -50%); }
+.lc-brand[data-position='full'] i {
+  inset: -30%; transform: rotate(-16deg);
+  -webkit-mask: var(--logo) 0 0 / calc(15cqw * var(--logo-scale)) auto space; mask: var(--logo) 0 0 / calc(15cqw * var(--logo-scale)) auto space;
+}
+
+/* Folie: metallischer Glanz, der mit der Neigung der Karte wandert */
+.lc-brand[data-style='foil'] i {
+  background:
+    linear-gradient(118deg, transparent 18%, var(--foil) 38%, rgba(255, 255, 255, .95) 50%, var(--foil) 62%, transparent 82%) var(--mx, 30%) var(--my, 30%) / 260% 260% no-repeat,
+    linear-gradient(135deg, color-mix(in srgb, var(--fg) 30%, transparent), color-mix(in srgb, var(--fg) 12%, transparent));
+  opacity: .9;
+}
+.lc[data-material='graphite'] .lc-brand[data-style='foil'] i,
+.lc[data-material='obsidian'] .lc-brand[data-style='foil'] i {
+  background:
+    linear-gradient(118deg, transparent 18%, rgba(214, 185, 140, .5) 38%, #f3e4c6 50%, rgba(214, 185, 140, .5) 62%, transparent 82%) var(--mx, 30%) var(--my, 30%) / 260% 260% no-repeat,
+    linear-gradient(135deg, rgba(214, 185, 140, .55), rgba(214, 185, 140, .22));
+}
+
+/* Prägung: ins Material gedrückt, Licht oben, Schatten unten */
+.lc-brand[data-style='emboss'] { filter: drop-shadow(0 .35cqw 0 rgba(255, 255, 255, .28)) drop-shadow(0 -.3cqw 0 rgba(0, 0, 0, .32)); }
+.lc-brand[data-style='emboss'] i { background: color-mix(in srgb, var(--c2) 70%, var(--c1)); opacity: .9; }
+
+/* Muster: feines Monogramm-Raster über die ganze Karte */
+.lc-brand[data-style='pattern'] i { background: var(--fg); opacity: .09; }
+.lc[data-material='obsidian'] .lc-brand[data-style='pattern'] i,
+.lc[data-material='graphite'] .lc-brand[data-style='pattern'] i { background: var(--ember); opacity: .14; }
+
+/* Original: das Logo in seinen eigenen Farben */
+.lc-brand[data-style='original'] i { -webkit-mask: none; mask: none; background: var(--logo) center / contain no-repeat; filter: drop-shadow(0 1cqw 2cqw rgba(0, 0, 0, .25)); }
+
+.lc-brand-mark {
+  flex: none; width: 8.6cqw; height: 8.6cqw;
+  background: var(--fg);
+  -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+}
+.lc[data-material='obsidian'] .lc-brand-mark { background: var(--ember); }

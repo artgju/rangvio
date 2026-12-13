@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight, Check, CirclePlus, ExternalLink, LayoutGrid, Plus, Printer, QrCode,
-  ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, Trash2, UsersRound, X,
+  BellRing, Palette, ScanLine, Settings2, ShieldCheck, SlidersHorizontal, Store, Trash2, UsersRound, X,
 } from 'lucide-react';
 import { api, registrationHref, registrationUrl, requestId, segment, shopPath } from './api.js';
 import { Button, Chip, CopyField, DemoCardLink, Dialog, Field, Loading, Notice, QrImage, Toggle, newTab } from './ui.jsx';
 import { Barber } from './barber.jsx';
 import { Insignia } from './card.jsx';
+import { Analytics } from './analytics.jsx';
+import { NearbyStudio } from './nearby.jsx';
+import { BrandStudio } from './brand.jsx';
 
 const industries = [
   ['barber', 'Barbershop', 'Haarschnitt, Bart, Wäsche'],
@@ -26,64 +29,6 @@ const timeAgo = (value) => {
   return new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(new Date(value));
 };
 const number = (value) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value);
-
-function Insights({ shop }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    api(shopPath(shop.id) + '/insights', { signal: controller.signal })
-      .then(({ insights }) => setData(insights))
-      .catch((err) => { if (err.name !== 'AbortError') setError(err.message); });
-    return () => controller.abort();
-  }, [shop.id]);
-  if (error) return <Notice>{error}</Notice>;
-  if (!data) return <div className="kpis">{[0, 1, 2, 3].map((key) => <div key={key} className="kpi"><span>&nbsp;</span><strong className="qr-placeholder" style={{ height: 40, aspectRatio: 'auto', width: '60%' }} /></div>)}</div>;
-  const peak = Math.max(1, ...data.daily.map((day) => day.visits));
-  const most = Math.max(1, ...data.ranks.map((rank) => rank.members));
-  return (
-    <div className="insights">
-      <div className="kpis">
-        <div className="kpi"><span>Mitglieder</span><strong>{number(data.members)}</strong><small>Karten im Umlauf</small></div>
-        <div className="kpi"><span>Besuche</span><strong>{number(data.visits30)}</strong><small>letzte 30 Tage</small></div>
-        <div className="kpi"><span>Stammgäste</span><strong>{number(data.regulars30)}</strong><small>kamen in 30 Tagen</small></div>
-        <div className="kpi hot"><span>Aufstiege</span><strong>{number(data.rankUps30)}</strong><small>letzte 30 Tage</small></div>
-      </div>
-      <div className="insight-grid">
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Besuche</h2><p>Die letzten 14 Tage</p></div></div>
-          <div className="bars" role="img" aria-label={'Besuche pro Tag: ' + data.daily.map((day) => day.visits).join(', ')}>
-            {data.daily.map((day, index) => (
-              <div className="bar" key={day.day}><span><i className={day.visits ? '' : 'zero'} style={{ height: `${Math.max(3, day.visits / peak * 100)}%`, animationDelay: `${index * 30}ms` }} title={`${day.visits} Besuche`} /></span><small>{dayLabel(day.day)}</small></div>
-            ))}
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Rangverteilung</h2><p>Wer steht wo?</p></div></div>
-          <div className="ladder-stats">
-            {[...data.ranks].map((rank, index) => ({ ...rank, index })).reverse().map((rank) => (
-              <div className="ladder-stat" key={rank.id}>
-                <Insignia tier={rank.index} size={18} />
-                <div className="ladder-stat-bar"><i data-zero={rank.members ? undefined : ''} style={{ width: `${rank.members / most * 100}%` }} /><span>{rank.name}</span></div>
-                <strong>{number(rank.members)}</strong>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-      <section className="panel">
-        <div className="panel-heading"><div><h2>Zuletzt gestempelt</h2><p>Live aus deinem Shop</p></div></div>
-        {data.recent.length ? <ul className="feed">{data.recent.map((entry) => (
-          <li key={entry.bookedAt + entry.name}>
-            <span className="avatar" aria-hidden="true">{entry.name.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join('').toLocaleUpperCase('de-DE')}</span>
-            <span><strong>{entry.name}{entry.rankUp && <span className="up">↑ {entry.rankUp}</span>}</strong><small>{entry.services.join(' + ')} · {timeAgo(entry.bookedAt)}</small></span>
-            <span className="points">+{number(entry.points)}</span>
-          </li>
-        ))}</ul> : <p className="fine">Noch keine Besuche. Der erste Stempel ist der schönste.</p>}
-      </section>
-    </div>
-  );
-}
 
 function DashboardHeading({ shop, admin }) {
   return (
@@ -577,6 +522,8 @@ function Team({ shop, admin, platformActive }) {
 
 const sections = [
   ['summary', 'Übersicht', LayoutGrid],
+  ['nearby', 'Nähe-Momente', BellRing],
+  ['brand', 'Kartendesign', Palette],
   ['program', 'Bonusprogramm', SlidersHorizontal],
   ['team', 'Team', UsersRound],
 ];
@@ -625,7 +572,9 @@ export function Management({ session, shops, onShopChange, onPlatformChange }) {
                 <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { if (tab !== id) leave(() => setTab(id)); }}><Icon size={17} />{label}</button>
               ))}
             </nav>
-            {tab === 'summary' && <Insights key={'insights-' + shop.id} shop={shop} />}
+            {tab === 'summary' && <Analytics key={'insights-' + shop.id} shop={shop} onNavigate={(id) => leave(() => setTab(id))} />}
+            {tab === 'nearby' && <NearbyStudio key={'nearby-' + shop.id} shop={shop} onChange={onShopChange} />}
+            {tab === 'brand' && <BrandStudio key={'brand-' + shop.id} shop={shop} onChange={onShopChange} />}
             {tab === 'summary' && <div className="workspace-grid">
               {admin ? <ShopSettings key={shop.id} shop={shop} onChange={onShopChange} /> : <section className="panel owner-about">
                 <div className="panel-heading"><span className="section-icon"><ShieldCheck size={22} /></span><div><h2>Dein Bonusprogramm</h2><p>{editable ? 'Du kannst Regeln und Vorteile für deinen Shop anpassen.' : 'Du kannst die Regeln deines Shops jederzeit einsehen.'}</p></div></div>

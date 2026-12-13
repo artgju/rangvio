@@ -7,6 +7,7 @@ import { CustomerCard, Login, Registration } from './public.jsx';
 import { Landing } from './landing.jsx';
 import { Management } from './admin.jsx';
 import { Barber } from './barber.jsx';
+import { CardsHome } from './cards.jsx';
 import { PREVIEW, currentPath, link } from './nav.js';
 import './style.css';
 
@@ -132,6 +133,7 @@ function Route() {
     if (rest.length === 0 && section === 'c' && key) return <CustomerCard token={key} />;
     if (section === 'demo' && key === 'kunde' && rest.length === 1) return <DemoCustomer slug={rest[0]} />;
     if (section === 'app' && key === undefined) return <Application />;
+    if (section === 'karten' && key === undefined) return <CardsHome />;
   } catch {
     return <NotFound />;
   }

@@ -80,7 +80,7 @@ function CustomerSummary({ card }) {
   const last = relative(card.activity?.lastVisitAt);
   return (
     <div className="tm-guest">
-      <div className="tm-guest-card"><LoyaltyCard shop={card.shopName} rank={card.rank.name} material={material} tier={index} holder={card.name}
+      <div className="tm-guest-card"><LoyaltyCard brand={card.brand} shop={card.shopName} rank={card.rank.name} material={material} tier={index} holder={card.name}
         meta={card.nextRank ? `${pointLabel(card.points)} / ${pointLabel(card.rank.pointsRequired)}` : `${pointLabel(card.points)} Pkt.`} /></div>
       <div className="tm-guest-copy">
         <span className="kicker">{visits === undefined ? 'Stammgast' : visits === 0 ? 'Erster Besuch' : `${visits + 1}. Besuch`}</span>
@@ -169,7 +169,7 @@ function BookingConfirmation({ booking, card, onReset, replay = null, busy = fal
   const material = card ? materialFor(index, ladder.length, card.rank.name) : 'graphite';
   return (
     <section className="panel tm-done" data-advanced={advanced || undefined}>
-      {card && <div className="tm-done-card"><LoyaltyCard shop={card.shopName} rank={card.rank.name} material={material} tier={index} holder={card.name}
+      {card && <div className="tm-done-card"><LoyaltyCard brand={card.brand} shop={card.shopName} rank={card.rank.name} material={material} tier={index} holder={card.name}
         meta={card.nextRank ? `${pointLabel(card.points)} / ${pointLabel(card.rank.pointsRequired)}` : `${pointLabel(card.points)} Pkt.`}>
         <Stamp note={advanced ? 'Aufstieg' : 'Punkte'}>+{pointLabel(booking.pointsEarned)}</Stamp>
       </LoyaltyCard></div>}
