@@ -112,7 +112,7 @@ body.solid{background:var(--ink)}
  <div class="ring" id="s8r0" style="width:140px;height:140px"></div>
  <div id="s8fx"></div>
  </div>
- <div class="ab cen" id="s8big" style="top:1450px"><span class="h" style="font-size:150px">Bumm.</span></div>
+ <div class="ab cen" id="s8big" style="top:1590px"><span class="h" style="font-size:150px">Bumm.</span></div>
  <div class="flash" id="s8f"></div>
 </div>
 
@@ -153,9 +153,9 @@ body.solid{background:var(--ink)}
  <div class="tile" id="hm" style="left:60px;top:1460px;width:470px;height:390px;padding:30px"><div class="k">Wann sie kommen</div><div id="hmg" style="margin-top:20px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px"></div></div>
  <div class="tile" id="rl" style="left:550px;top:1460px;width:470px;height:390px;padding:30px"><div class="k">Rangleiter</div><div id="rlb"></div></div>
  </div>
- <div class="pill" id="ins1" style="left:60px;top:1230px;white-space:normal;width:960px;border-radius:40px;font-size:38px;padding:34px 40px;background:rgba(18,17,21,.96)"><i></i>Samstag gegen 18 Uhr ist deine stärkste Stunde.</div>
- <div class="pill" id="ins2" style="left:60px;top:1420px;white-space:normal;width:960px;border-radius:40px;font-size:38px;padding:34px 40px;background:rgba(18,17,21,.96)"><i></i>9 Gäste stehen einen Besuch vor dem Aufstieg.</div>
- <div class="pill" id="ins3" style="left:60px;top:1610px;white-space:normal;width:960px;border-radius:40px;font-size:38px;padding:34px 40px;background:rgba(18,17,21,.96)"><i></i>11 Stammgäste waren länger nicht da. Hol sie zurück.</div>
+ <div class="pill" id="ins1" style="left:60px;top:1050px;white-space:normal;width:960px;border-radius:40px;font-size:38px;padding:34px 40px;background:rgba(18,17,21,.96)"><i></i>Samstag gegen 18 Uhr ist deine stärkste Stunde.</div>
+ <div class="pill" id="ins2" style="left:60px;top:1250px;white-space:normal;width:960px;border-radius:40px;font-size:38px;padding:34px 40px;background:rgba(18,17,21,.96)"><i></i>9 Gäste stehen einen Besuch vor dem Aufstieg.</div>
+ <div class="pill" id="ins3" style="left:60px;top:1450px;white-space:normal;width:960px;border-radius:40px;font-size:38px;padding:34px 40px;background:rgba(18,17,21,.96)"><i></i>11 Stammgäste waren länger nicht da. Hol sie zurück.</div>
 </div>
 
 <!-- S13 Branchen -->
@@ -173,8 +173,8 @@ body.solid{background:var(--ink)}
   <path id="c2" d="M13 26.5l11-7 11 7" fill="none" stroke="#f4f0e8" stroke-opacity=".8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/>
   <path id="c1" d="M13 19l11-7 11 7" fill="none" stroke="#d6b98c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg></div>
  <div class="ab cen" style="top:880px;overflow:hidden;height:230px"><span class="h" id="s15w" style="font-size:200px;font-weight:700;letter-spacing:-.05em;display:inline-block">rangvio<span style="color:var(--ch)">.</span></span></div>
- <div class="ab cen" style="top:1130px;overflow:hidden;height:120px"><span id="s15t" style="font:700 74px B;letter-spacing:-.03em;display:inline-block">Aus Kunden werden <span class="s" style="font-size:88px">Stammgäste.</span></span></div>
- <div class="ab cen m" id="s15s" style="top:1330px;font-size:26px;line-height:1.9">Ränge · Stempel · Kartendesign<br>Nähe-Momente · Kartenmappe · Auswertung</div>
+ <div class="ab cen" style="top:1130px;overflow:hidden;height:240px"><span id="s15t" style="font:700 78px B;letter-spacing:-.03em;display:inline-block;line-height:1.15">Aus Kunden werden<br><span class="s" style="font-size:88px">Stammgäste.</span></span></div>
+ <div class="ab cen m" id="s15s" style="top:1420px;font-size:26px;line-height:1.9">Ränge · Stempel · Kartendesign<br>Nähe-Momente · Kartenmappe · Auswertung</div>
  <div class="ab" id="s15k" style="inset:0;background:#0d0c0f"></div>
 </div>
 
@@ -312,7 +312,7 @@ const SCENES={
    S('st'+i,{top:(y+(1-sp(k))*1300 - fx*0)+'px',opacity:k>0?1:0,transform:`perspective(1800px) rotateX(${lerp(0,8,1-k)}deg) scale(${i==N-1?lerp(1,1.08,eo(fx)):1})`,zIndex:i});}
  },
  S12(t){ // 6s
-  $('s12cam').style.transform=`scale(${lerp(1,1.04,t/6)})`;
+  const dm=P(t,2.9,3.3);$('s12cam').style.transform=`scale(${lerp(1,1.04,t/6)})`;$('s12cam').style.opacity=1-.72*dm;$('s12cam').style.filter=`blur(${dm*6}px)`;
   [['k1',89,'',.2],['k2',50,' %',.35],['k3',21,'',.5],['k4',17,'',.65]].forEach(([id,v,suf,d])=>{const k=P(t,d,d+.5);S(id,{opacity:k,transform:`translateY(${(1-eo(k))*80}px)`});$(id+'v').textContent=Math.round(v*eo(P(t,d+.1,d+1.4)))+suf;});
   const ck=P(t,.8,1.2);S('ch',{opacity:ck});
   const pts=[12,18,15,22,19,28,25,31,27,36,33,41,38,47],pts2=[3,4,3,5,4,6,5,6,5,7,6,8,7,8];
