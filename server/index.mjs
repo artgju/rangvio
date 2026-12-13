@@ -71,7 +71,7 @@ function setHeaders(res) {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Robots-Tag', 'noindex');
-  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:", "connect-src 'self'", "object-src 'none'",
@@ -188,6 +188,7 @@ export async function start({ env = process.env, demo = false, host, port = Numb
     pendingSync = (async () => {
       try {
         if (core.expireRanks) await core.expireRanks();
+        if (core.nearbyTick) await core.nearbyTick();
         const result = await wallet.sync();
         if (result?.failed) console.warn('Wallet-Synchronisierung steht noch aus.');
       } catch (error) {

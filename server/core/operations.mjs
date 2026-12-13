@@ -5,7 +5,21 @@ import {
 } from './model.mjs';
 import { ApiError, boolean, expiryFor, industries, invalid, standardProgram, label, normalized, record, validateProgram, viewShop } from './rules.mjs';
 
+import { computeInsights } from './analytics-rules.mjs';
+import { validateBrand } from './brand-rules.mjs';
+import { validateNearby, windowKey } from './nearby-rules.mjs';
+
 const own = (value, key) => Object.hasOwn(value, key);
+
+/** Wandelt Prüffehler der gemeinsamen Regeln in API-Fehler um. */
+function checked(task) {
+  try {
+    return task();
+  } catch (error) {
+    if (error?.invalid) invalid(error.message);
+    throw error;
+  }
+}
 
 /** Besuchsverlauf einer Karte: Anzahl, letzter Besuch und die jüngsten Buchungen. */
 async function activity(tx, shopId, customerId) {
@@ -365,52 +379,97 @@ export function createOperations(db, { clock, demo }) {
       });
     },
 
-    async insights(user, id) {
+    async insights(user, id, days = 30) {
       shopStaff(user, id, true);
       if (user.role === 'barber') denied();
       const shop = await requireShop(db, id);
-      const since = new Date(clock().getTime() - 30 * 86_400_000).toISOString();
-      const fortnight = new Date(clock().getTime() - 13 * 86_400_000);
-      fortnight.setUTCHours(0, 0, 0, 0);
-      const members = await db.rows(
-        'SELECT rank_id, count(*)::int AS count FROM customers WHERE shop_id = $1 AND anonymized_at IS NULL GROUP BY rank_id',
+      const now = clock();
+      const since = new Date(now.getTime() - 365 * 86_400_000).toISOString();
+      const customers = await db.rows(
+        'SELECT id, name, rank_id, points, coalesce(created_at, entered_rank_at) AS created_at FROM customers WHERE shop_id = $1 AND anonymized_at IS NULL',
         [id],
       );
-      const totals = await db.one(
-        'SELECT count(*)::int AS visits, coalesce(sum(points), 0)::int AS points, count(*) FILTER (WHERE previous_rank <> rank)::int AS "rankUps", count(DISTINCT customer_id)::int AS regulars FROM bookings WHERE shop_id = $1 AND booked_at >= $2',
+      const bookings = await db.rows(
+        'SELECT bookings.customer_id, bookings.services, bookings.points, bookings.previous_rank, bookings.rank, bookings.booked_at, staff.email FROM bookings LEFT JOIN staff ON staff.id = bookings.staff_id WHERE bookings.shop_id = $1 AND bookings.booked_at >= $2',
         [id, since],
       );
-      const days = await db.rows(
-        "SELECT to_char(date_trunc('day', booked_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day, count(*)::int AS visits FROM bookings WHERE shop_id = $1 AND booked_at >= $2 GROUP BY 1",
-        [id, fortnight.toISOString()],
-      );
-      const recent = await db.rows(
-        'SELECT customers.name, bookings.services, bookings.points, bookings.previous_rank, bookings.rank, bookings.booked_at FROM bookings JOIN customers ON customers.shop_id = bookings.shop_id AND customers.id = bookings.customer_id WHERE bookings.shop_id = $1 ORDER BY bookings.booked_at DESC LIMIT 8',
+      const wallet = await db.one(
+        'SELECT count(DISTINCT wallet_sync.card_token)::int AS cards FROM wallet_sync JOIN cards ON cards.token = wallet_sync.card_token JOIN customers ON customers.id = cards.customer_id WHERE customers.shop_id = $1 AND cards.revoked_at IS NULL',
         [id],
       );
-      const count = Object.fromEntries(members.map((row) => [row.rank_id, row.count]));
-      const perDay = Object.fromEntries(days.map((row) => [row.day, row.visits]));
-      return {
-        insights: {
-          members: members.reduce((sum, row) => sum + row.count, 0),
-          visits30: totals.visits,
-          points30: totals.points / 100,
-          rankUps30: totals.rankUps,
-          regulars30: totals.regulars,
-          ranks: shop.program.ranks.map((rank) => ({ id: rank.id, name: rank.name, members: count[rank.id] ?? 0 })),
-          daily: Array.from({ length: 14 }, (_, offset) => {
-            const day = new Date(fortnight.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
-            return { day, visits: perDay[day] ?? 0 };
-          }),
-          recent: recent.map((row) => ({
-            name: row.name,
-            services: row.services.map((service) => service.name),
-            points: row.points / 100,
-            rankUp: row.previous_rank !== row.rank ? row.rank : null,
-            bookedAt: new Date(row.booked_at).toISOString(),
-          })),
-        },
-      };
+      const insights = computeInsights({
+        now, days,
+        ranks: shop.program.ranks.map((rank) => ({ id: rank.id, name: rank.name, pointsRequired: rank.pointsRequired === null ? null : rank.pointsRequired / 100 })),
+        services: shop.program.services.map((service) => ({ ...service, points: service.points / 100 })),
+        customers: customers.map((row) => ({ id: row.id, name: row.name, rankId: row.rank_id, points: row.points / 100, createdAt: row.created_at })),
+        bookings: bookings.map((row) => ({
+          customerId: row.customer_id, staffName: row.email?.split('@')[0] ?? null,
+          services: row.services.map((service) => ({ name: service.name, points: service.points / 100 })),
+          points: row.points / 100, previousRank: row.previous_rank, rank: row.rank, at: row.booked_at,
+        })),
+        walletCards: wallet?.cards ?? 0,
+      });
+      return { insights };
+    },
+
+    async saveBrand(user, id, input) {
+      shopStaff(user, id, true);
+      if (user.role === 'barber') denied();
+      return db.tx(async (tx) => {
+        const before = await requireShop(tx, id, true);
+        await requireActiveStaff(tx, user);
+        if (before.tier !== 'premium') throw new ApiError(403, 'Ein eigenes Logo auf der Karte gibt es mit Premium.');
+        const brand = checked(() => validateBrand(input, before.brand ?? {}));
+        const shop = await tx.one('UPDATE shops SET brand = $2 WHERE id = $1 RETURNING *', [id, JSON.stringify(brand)]);
+        await bumpShop(tx, id, clock());
+        await audit(tx, { shopId: id, userId: user.id, event: 'brand.updated', now: clock() });
+        return { shop: viewShop(shop) };
+      });
+    },
+
+    async saveNearby(user, id, input) {
+      shopStaff(user, id, true);
+      if (user.role === 'barber') denied();
+      return db.tx(async (tx) => {
+        const before = await requireShop(tx, id, true);
+        await requireActiveStaff(tx, user);
+        const nearby = checked(() => validateNearby(input, { ...(before.nearby ?? {}) }));
+        const now = clock();
+        const shop = await tx.one('UPDATE shops SET nearby = $2, nearby_window = $3 WHERE id = $1 RETURNING *', [id, JSON.stringify(nearby), windowKey(nearby, now)]);
+        await bumpShop(tx, id, now);
+        await audit(tx, { shopId: id, userId: user.id, event: 'nearby.updated', now });
+        return { shop: viewShop(shop) };
+      });
+    },
+
+    async brandLogo(id, hash) {
+      const shop = await db.one('SELECT tier, brand FROM shops WHERE id = $1', [id]);
+      const logo = shop?.brand?.logo;
+      if (!logo || shop.tier !== 'premium' || logo.hash !== hash) return null;
+      return { type: logo.type, bytes: Buffer.from(logo.data, 'base64') };
+    },
+
+    /** Mehrere Karten auf einem Gerät: liefert den Kurzstand zu bis zu 20 Kartenlinks. */
+    async publicCards(input) {
+      const tokens = Array.isArray(input.tokens) ? [...new Set(input.tokens)] : null;
+      if (!tokens || tokens.length > 20 || tokens.some((token) => typeof token !== 'string' || !opaque.test(token))) invalid('Die Kartenliste ist ungültig.');
+      const enabled = await platformActive(db);
+      const cards = [];
+      for (const token of tokens) {
+        const row = await db.one('SELECT customers.shop_id FROM cards JOIN customers ON customers.id = cards.customer_id WHERE cards.token = $1 AND cards.revoked_at IS NULL', [token]);
+        if (!row) { cards.push({ token, missing: true }); continue; }
+        const result = await db.tx(async (tx) => {
+          const shop = await requireShop(tx, row.shop_id, true);
+          if (!shop.active || !enabled) return { token, paused: true, shopName: shop.name };
+          const card = await tx.one('SELECT * FROM cards WHERE token = $1 AND revoked_at IS NULL', [token]);
+          const customer = await tx.one('SELECT * FROM customers WHERE id = $1 AND shop_id = $2', [card.customer_id, shop.id]);
+          const updated = await refreshRank(tx, customer, shop, clock());
+          const summary = await activity(tx, shop.id, updated.id);
+          return { ...viewCard(await currentCard(tx, updated.id), updated, shop), activity: { visits: summary.visits, lastVisitAt: summary.lastVisitAt, recent: [] } };
+        });
+        cards.push(result);
+      }
+      return { cards };
     },
 
     /** Nur im Demo-Betrieb: setzt den Rang einer Karte, damit ein Aufstieg beliebig oft gezeigt werden kann. */

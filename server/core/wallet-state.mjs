@@ -1,7 +1,10 @@
-import { platformActive, refreshRank, requireShop } from './model.mjs';
+import { bumpShop, platformActive, refreshRank, requireShop } from './model.mjs';
+import { chooseNearby, guestFor, windowKey } from './nearby-rules.mjs';
 
-const walletFields = `cards.*, customers.rank_id, customers.points, customers.expiry_at,
-    shops.id AS shop_id, shops.slug AS shop_slug, shops.name AS shop_name, shops.program,
+const walletFields = `cards.*, customers.rank_id, customers.points, customers.expiry_at, customers.name AS customer_name,
+    shops.id AS shop_id, shops.slug AS shop_slug, shops.name AS shop_name, shops.program, shops.tier, shops.brand, shops.nearby,
+    (SELECT count(*)::int FROM bookings WHERE bookings.shop_id = customers.shop_id AND bookings.customer_id = customers.id) AS visits,
+    (SELECT max(booked_at) FROM bookings WHERE bookings.shop_id = customers.shop_id AND bookings.customer_id = customers.id) AS last_visit,
     (cards.revoked_at IS NULL AND shops.active AND platform.active) AS available
 `;
 const walletTables = `
@@ -11,7 +14,23 @@ const walletTables = `
   CROSS JOIN platform
 `;
 
-function view(row) {
+function nearbyFor(row, now) {
+  const nearby = row.nearby;
+  if (!nearby?.enabled || !nearby.locations?.length) return null;
+  const guest = guestFor({
+    program: row.program, shopName: row.shop_name, name: row.customer_name, rankId: row.rank_id,
+    points: row.points, visits: row.visits ?? 0, lastVisitAt: row.last_visit, now, unit: 100,
+  });
+  const message = chooseNearby(nearby, guest, now);
+  return message && { radius: nearby.radius, text: message.text, locations: nearby.locations.map(({ latitude, longitude }) => ({ latitude, longitude })) };
+}
+
+function logoFor(row) {
+  const logo = row.brand?.logo;
+  return row.tier === 'premium' && logo?.type === 'image/png' ? Buffer.from(logo.data, 'base64') : null;
+}
+
+function view(row, now = new Date()) {
   if (!row) return null;
   const rank = row.program.ranks.find((rank) => rank.id === row.rank_id);
   return {
@@ -28,6 +47,8 @@ function view(row) {
     points: row.points / 100,
     expiryAt: row.expiry_at ? new Date(row.expiry_at).toISOString() : null,
     updatedAt: new Date(row.updated_at).toISOString(),
+    nearby: row.available ? nearbyFor(row, now) : null,
+    logo: logoFor(row),
   };
 }
 
@@ -37,11 +58,11 @@ export function createWalletState(db, clock) {
       await platformActive(tx, true);
       const query = `SELECT ${walletFields} ${walletTables} WHERE cards.${field} = $1`;
       const initial = await tx.one(query, [value]);
-      if (!initial?.available) return view(initial);
+      if (!initial?.available) return view(initial, clock());
       const shop = await requireShop(tx, initial.shop_id, true);
       const customer = await tx.one('SELECT * FROM customers WHERE id = $1 AND shop_id = $2', [initial.customer_id, shop.id]);
       await refreshRank(tx, customer, shop, clock());
-      return view(await tx.one(query, [value]));
+      return view(await tx.one(query, [value]), clock());
     });
   }
 
@@ -60,7 +81,7 @@ export function createWalletState(db, clock) {
           )
         ORDER BY cards.updated_at, cards.token
         LIMIT 100`, [vendors, clock().toISOString()]);
-      return rows.map((row) => ({ ...view(row), vendor: row.vendor }));
+      return rows.map((row) => ({ ...view(row, clock()), vendor: row.vendor }));
     },
 
     async walletIssued(token, vendor) {
@@ -120,7 +141,21 @@ export function createWalletState(db, clock) {
         JOIN wallet_devices ON wallet_devices.card_token = cards.token
         WHERE wallet_devices.device_id = $1
         ORDER BY cards.updated_at, cards.token`, [deviceId]);
-      return cards.map(view);
+      return cards.map((row) => view(row, clock()));
+    },
+
+    /** Wechselt ein Zeitfenster der Nähe-Momente, bekommen alle Wallet-Karten des Shops den neuen Text. */
+    async nearbyTick() {
+      const now = clock();
+      const shops = await db.rows("SELECT id, nearby, nearby_window FROM shops WHERE active AND (nearby->>'enabled')::boolean IS TRUE OR nearby_window <> ''");
+      for (const shop of shops) {
+        const key = windowKey(shop.nearby, now);
+        if (key === shop.nearby_window) continue;
+        await db.tx(async (tx) => {
+          await tx.rows('UPDATE shops SET nearby_window = $2 WHERE id = $1', [shop.id, key]);
+          await bumpShop(tx, shop.id, now);
+        });
+      }
     },
 
     async expireRanks() {

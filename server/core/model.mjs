@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { emailAddress, passwordHash, secret } from './auth.mjs';
+import { viewBrand } from './brand-rules.mjs';
 import { ApiError, expiryFor, normalized, rankAfterExpiry, standardProgram, viewRank, viewServices } from './rules.mjs';
 
 export async function platformActive(db, lock = false) {
@@ -62,7 +63,7 @@ export async function createStaff(db, { email, hash, role, shopId }) {
 
 export async function createCustomer(db, { id = randomUUID(), shop, name, street, rank = shop.program.ranks[0], points = 0, now }) {
   return db.one(
-    'INSERT INTO customers (id, shop_id, name, street, name_key, street_key, rank_id, points, entered_rank_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (shop_id, name_key, street_key) DO NOTHING RETURNING *',
+    'INSERT INTO customers (id, shop_id, name, street, name_key, street_key, rank_id, points, entered_rank_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) ON CONFLICT (shop_id, name_key, street_key) DO NOTHING RETURNING *',
     [id, shop.id, name, street, normalized(name), normalized(street), rank.id, points, now.toISOString()],
   );
 }
@@ -146,6 +147,7 @@ export function viewCard(card, customer, shop, revealToken = true) {
     expiryAt: customer.expiry_at ? new Date(customer.expiry_at).toISOString() : null,
     revision: card.revision,
     services: viewServices(shop.program.services.filter((service) => service.active)),
+    brand: viewBrand(shop),
   };
 }
 

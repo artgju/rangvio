@@ -105,3 +105,8 @@ CREATE TABLE IF NOT EXISTS audit_events (
   FOREIGN KEY (shop_id, customer_id) REFERENCES customers (shop_id, id)
 );
 ALTER TABLE audit_events ALTER COLUMN staff_id DROP NOT NULL;
+
+ALTER TABLE shops ADD COLUMN IF NOT EXISTS brand jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE shops ADD COLUMN IF NOT EXISTS nearby jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE shops ADD COLUMN IF NOT EXISTS nearby_window text NOT NULL DEFAULT '';
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS created_at timestamptz;

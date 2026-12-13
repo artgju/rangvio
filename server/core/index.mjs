@@ -5,12 +5,14 @@ import { createOperations } from './operations.mjs';
 import { ApiError, record } from './rules.mjs';
 import { createWalletState } from './wallet-state.mjs';
 
-const settings = /^\/api\/shops\/([a-f0-9-]{36})(?:\/(program|staff|scan|visits|recover|insights|demo-rank|sample))?$/u;
+const settings = /^\/api\/shops\/([a-f0-9-]{36})(?:\/(program|staff|scan|visits|recover|insights|demo-rank|sample|brand|nearby))?$/u;
 const staffSettings = /^\/api\/shops\/([a-f0-9-]{36})\/staff\/([a-f0-9-]{36})$/u;
 const landing = /^\/api\/public\/shops\/([a-z0-9-]{2,64})(?:\/(register))?$/u;
 const cardRoute = /^\/api\/public\/cards\/([a-zA-Z0-9_-]{32})$/u;
 const demoCardRoute = /^\/api\/demo\/shops\/([a-z0-9-]{2,64})\/card$/u;
 const maxBody = 64 * 1024;
+const maxBrandBody = 900 * 1024;
+const brandRoute = /^\/api\/public\/brand\/([a-f0-9-]{36})\/([a-f0-9]{16})\.(png|webp)$/u;
 
 function respond(res, status, value) {
   res.writeHead(status, {
@@ -37,7 +39,7 @@ function checkOrigin(req, configuredOrigin) {
   if (!allowed) throw new ApiError(403, 'Die Anfrage stammt von einer anderen Website.');
 }
 
-async function readInput(req) {
+async function readInput(req, limit = maxBody) {
   const baseType = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
   if (baseType !== 'application/json') throw new ApiError(415, 'Sende die Daten als JSON.');
   const buffer = await new Promise((resolve, reject) => {
@@ -45,8 +47,8 @@ async function readInput(req) {
     const chunks = [];
     req.on('data', (chunk) => {
       length += chunk.length;
-      if (length <= maxBody) chunks.push(chunk);
-      if (length > maxBody) reject(new ApiError(413, 'Die Anfrage ist zu groß.'));
+      if (length <= limit) chunks.push(chunk);
+      if (length > limit) reject(new ApiError(413, 'Die Anfrage ist zu groß.'));
     });
     req.once('error', reject);
     req.once('end', () => resolve(Buffer.concat(chunks)));
@@ -100,14 +102,25 @@ export async function createCore({
     const publicShop = landing.exec(pathname);
     const publicCard = cardRoute.exec(pathname);
     const demoCard = demoCardRoute.exec(pathname);
-    const exact = ['/api/session', '/api/session/login', '/api/session/logout', '/api/shops', '/api/platform'];
+    const brandImage = brandRoute.exec(pathname);
+    if (brandImage && (method === 'GET' || method === 'HEAD')) {
+      const logo = await actions.brandLogo(brandImage[1], brandImage[2]);
+      if (!logo) {
+        respond(res, 404, { error: 'Logo nicht gefunden.' });
+        return true;
+      }
+      res.writeHead(200, { 'Content-Type': logo.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      res.end(method === 'HEAD' ? undefined : logo.bytes);
+      return true;
+    }
+    const exact = ['/api/session', '/api/session/login', '/api/session/logout', '/api/shops', '/api/platform', '/api/public/cards'];
     if (!shop && !staff && !publicShop && !publicCard && !demoCard && !exact.includes(pathname)) return false;
 
     try {
       let input;
       if (method === 'POST' || method === 'PATCH' || method === 'PUT') {
         checkOrigin(req, origin);
-        input = await readInput(req);
+        input = await readInput(req, shop?.[2] === 'brand' ? maxBrandBody : maxBody);
       }
       let status = 200;
       let result;
@@ -127,6 +140,9 @@ export async function createCore({
         limit(req, 'registration', 25, 5 * 60_000);
         result = await actions.register(publicShop[1], input);
         status = 201;
+      } else if (pathname === '/api/public/cards' && method === 'POST') {
+        limit(req, 'card-list', 60, 60_000);
+        result = await actions.publicCards(input);
       } else if (publicCard && method === 'GET') {
         result = await actions.publicCard(publicCard[1]);
       } else if (demoCard && method === 'POST') {
@@ -156,7 +172,9 @@ export async function createCore({
             result = await actions.recover(user, id, input);
           }
           if (section === 'demo-rank' && method === 'POST') result = await actions.demoRank(user, id, input);
-          if (section === 'insights' && method === 'GET') result = await actions.insights(user, id);
+          if (section === 'insights' && method === 'GET') result = await actions.insights(user, id, Number(url.searchParams.get('days') ?? 30));
+          if (section === 'brand' && method === 'PUT') result = await actions.saveBrand(user, id, input);
+          if (section === 'nearby' && method === 'PUT') result = await actions.saveNearby(user, id, input);
           if (section === 'sample' && method === 'GET') result = await actions.sample(user, id);
         }
       }

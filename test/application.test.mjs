@@ -178,13 +178,42 @@ test('Rangvio serves the browser app and the full shop and card workflow', async
   assert.equal(reset.rank.name, top.name);
   assert.ok(reset.points > 0 && reset.points < top.pointsRequired);
   await json(`${shopApi}/demo-rank`, { method: 'POST', cookie: barberB, body: { ...scan, rankId: top.id }, expected: 403 });
-  const { insights } = (await json(`${shopApi}/insights`, { cookie: admin })).payload;
-  assert.ok(insights.members >= 2);
-  assert.ok(insights.visits30 >= 2);
-  assert.equal(insights.daily.length, 14);
-  assert.equal(insights.daily.at(-1).visits, insights.visits30);
-  assert.equal(insights.ranks.reduce((sum, rank) => sum + rank.members, 0), insights.members);
+  const { insights } = (await json(`${shopApi}/insights?days=7`, { cookie: admin })).payload;
+  assert.equal(insights.period, 7);
+  assert.ok(insights.kpis.members >= 2);
+  assert.ok(insights.kpis.visits >= 2);
+  assert.equal(insights.series.length, 7);
+  assert.equal(insights.series.reduce((sum, day) => sum + day.visits, 0), insights.kpis.visits);
+  assert.equal(insights.heatmap.flat().reduce((sum, count) => sum + count, 0), insights.kpis.visits);
+  assert.equal(insights.ranks.reduce((sum, rank) => sum + rank.members, 0), insights.kpis.members);
+  assert.equal(insights.funnel[0].reached, insights.kpis.members);
+  assert.ok(insights.topServices.some((service) => service.name === selection.name));
+  assert.ok(insights.team.length >= 1);
   assert.equal(insights.recent[0].name, customer.name);
+
+  const wallet = (await json('/api/public/cards', { method: 'POST', body: { tokens: [card.token, otherDemo.token] } })).payload.cards;
+  assert.equal(wallet.length, 2);
+  assert.deepEqual(wallet.map((entry) => entry.shopSlug).sort(), [shop.slug, other.slug].sort());
+  await json('/api/public/cards', { method: 'POST', body: { tokens: ['nope'] }, expected: 400 });
+
+  const nearby = { enabled: true, radius: 500, locations: [{ label: 'Laden', latitude: 52.52, longitude: 13.405 }], windows: [{ label: 'Ruhige Stunde', days: [1, 2, 3, 4, 5, 6, 7], from: '00:00', to: '23:59', text: 'Heute ruhig bei {shop}, {vorname}.' }] };
+  await json(`${shopApi}/nearby`, { method: 'PUT', cookie: barberA, body: nearby, expected: 403 });
+  await json(`${shopApi}/nearby`, { method: 'PUT', cookie: admin, body: { ...nearby, radius: 5000 }, expected: 400 });
+  const saved = (await json(`${shopApi}/nearby`, { method: 'PUT', cookie: admin, body: nearby })).payload.shop;
+  assert.equal(saved.nearby.radius, 500);
+  assert.equal(saved.nearby.windows[0].from, '00:00');
+
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await json(`${shopApi}/brand`, { method: 'PUT', cookie: admin, body: { logo: pixel }, expected: 403 });
+  const premiumApi = `/api/shops/${other.id}`;
+  await json(`${premiumApi}/brand`, { method: 'PUT', cookie: admin, body: { logo: 'data:image/png;base64,AAAA' }, expected: 400 });
+  const branded = (await json(`${premiumApi}/brand`, { method: 'PUT', cookie: admin, body: { logo: pixel, style: 'emboss', scale: 1.2 } })).payload.shop;
+  assert.equal(branded.brandSettings.style, 'emboss');
+  assert.match(branded.brand.logoUrl, /^\/api\/public\/brand\/.+\.png$/);
+  const logo = await fetch(base + branded.brand.logoUrl);
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-type'), 'image/png');
+  assert.equal((await json(`/api/public/cards/${otherDemo.token}`)).payload.card.brand.logoUrl, branded.brand.logoUrl);
   const recovery = await json(`${shopApi}/recover`, { method: 'POST', cookie: barberA, body: { ...customer, verified: true }, expected: [200, 201] });
   const replacement = recovery.payload.card;
   assert.notEqual(replacement.token, card.token);

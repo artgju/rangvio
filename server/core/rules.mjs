@@ -1,3 +1,5 @@
+import { viewBrand } from './brand-rules.mjs';
+import { defaultNearby } from './nearby-rules.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 
 export class ApiError extends Error {
@@ -157,7 +159,15 @@ export function viewShop(shop) {
     programRevision: programRevision(shop.program),
     services: viewServices(shop.program.services),
     ranks: shop.program.ranks.map(viewRank),
+    brand: viewBrand(shop),
+    brandSettings: brandSettings(shop),
+    nearby: { ...defaultNearby(), ...(shop.nearby ?? {}) },
   };
+}
+
+function brandSettings(shop) {
+  const { style = 'foil', position = 'center', scale = 1, corner = true, logo } = shop.brand ?? {};
+  return { style, position, scale, corner, hasLogo: Boolean(logo) };
 }
 
 /** Branchenvorlagen: drei typische Leistungen je Branche. Ränge und Rabattstaffel sind für alle gleich. */

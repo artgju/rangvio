@@ -28,17 +28,21 @@ export function createApple({ passType, team, cert, key, wwdr, passphrase, secre
   const authToken = serial => createHmac('sha256', secret).update(`rangvio:apple:${serial}`).digest('base64url');
 
   function encode(card) {
-    const pass = new PKPass(assets, signing, {
+    const files = card.logo
+      ? { ...assets, 'logo.png': card.logo, 'logo@2x.png': card.logo, 'logo@3x.png': card.logo }
+      : assets;
+    const pass = new PKPass(files, signing, {
       formatVersion: 1,
       passTypeIdentifier: passType,
       teamIdentifier: team,
       serialNumber: card.serial,
       organizationName: 'Rangvio',
-      logoText: 'rangvio.',
+      ...(card.logo ? {} : { logoText: 'rangvio.' }),
       description: `Rangvio Treuekarte für ${card.shop.name}`,
-      foregroundColor: 'rgb(243, 242, 235)',
-      backgroundColor: 'rgb(22, 25, 21)',
-      labelColor: 'rgb(197, 243, 76)',
+      foregroundColor: 'rgb(244, 240, 232)',
+      backgroundColor: 'rgb(13, 12, 15)',
+      labelColor: 'rgb(214, 185, 140)',
+      ...(card.nearby ? { maxDistance: card.nearby.radius } : {}),
       webServiceURL: `${origin}/api/wallet/apple`,
       authenticationToken: authToken(card.serial),
       sharingProhibited: true,
@@ -55,6 +59,9 @@ export function createApple({ passType, team, cert, key, wwdr, passphrase, secre
         format: 'PKBarcodeFormatQR', message: card.qrCode,
         messageEncoding: 'iso-8859-1', altText: card.qrCode,
       });
+      if (card.nearby) {
+        pass.setLocations(...card.nearby.locations.map(({ latitude, longitude }) => ({ latitude, longitude, relevantText: card.nearby.text })));
+      }
       if (card.expiryAt) {
         pass.backFields.push({ key: 'rankExpiry', label: 'Rang gültig bis', value: new Date(card.expiryAt).toISOString(), dateStyle: 'PKDateStyleMedium' });
       }
