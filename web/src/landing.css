@@ -272,6 +272,9 @@
 .ld-form input:not([type='checkbox']):not([type='radio']), .ld-form select, .ld-form textarea { border-color: rgba(244, 240, 232, .26); }
 .ld-form textarea { min-height: 96px; resize: vertical; }
 .ld-form .wide { grid-column: 1 / -1; }
+.ld-form-soon { grid-template-columns: 1fr; gap: 16px; align-content: start; }
+.ld-form-soon h3 { font-size: 26px; letter-spacing: -.03em; }
+.ld-form-soon p { color: var(--muted); font-size: 16px; }
 .ld-form-note { color: var(--muted); font-size: 13.5px; text-align: center; }
 
 /* Fußzeile */

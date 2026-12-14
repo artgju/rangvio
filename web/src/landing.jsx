@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight, Check, Layers, LockKeyhole, MapPinOff, Minus, Server, Smartphone, UserRound, WalletCards,
+  ArrowRight, Check, Layers, LockKeyhole, MapPinOff, Minus, KeyRound, Smartphone, UserRound, WalletCards,
 } from 'lucide-react';
 import { api } from './api.js';
 import { Brand, ProductCredit, QrImage } from './ui.jsx';
@@ -125,7 +125,7 @@ function Hero({ allowMotion }) {
           <ul className="ld-hero-points">
             <li><Check size={16} aria-hidden="true" />Keine App für deine Kunden</li>
             <li><Check size={16} aria-hidden="true" />Jedes Smartphone wird zum Scanner</li>
-            <li><Check size={16} aria-hidden="true" />Einrichtung übernehmen wir</li>
+            <li><Check size={16} aria-hidden="true" />Startklar mit Vorlage für deine Branche</li>
           </ul>
         </div>
         <HeroStage allowMotion={allowMotion} />
@@ -166,7 +166,7 @@ function Steps() {
             </div>
             <span className="ld-step-num">1</span>
             <h3>Aufsteller hinstellen</h3>
-            <p>Deine Kunden scannen den QR-Code an der Kasse und haben in einer Minute ihre Karte im Handy. Den Aufsteller bekommst du von uns.</p>
+            <p>Deine Kunden scannen den QR-Code an der Kasse und haben in einer Minute ihre Karte im Handy. Den Aufsteller druckst du direkt aus Rangvio aus.</p>
           </li>
           <li data-reveal style={{ '--d': '100ms' }}>
             <div className="ld-step-visual">
@@ -332,7 +332,7 @@ function Plans() {
             </tbody>
           </table>
           <div className="ld-plan-foot">
-            <p><strong>Pilotphase:</strong> Den Preis besprechen wir persönlich mit dir. Wir richten alles ein, liefern den Aufsteller und schulen dein Team.</p>
+            <p><strong>Pilotphase:</strong> Den Preis besprechen wir persönlich mit dir. Wir begleiten deinen Start persönlich.</p>
             <a className="button primary" href="#kontakt">Pilotplatz anfragen <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </div>
@@ -345,12 +345,12 @@ const trust = [
   [UserRound, 'Wenig Daten', 'Name und Straße, mehr nicht. Die Straße dient nur dem Abgleich vor Ort, wenn eine verlorene Karte ersetzt wird.'],
   [MapPinOff, 'Kein Standort-Tracking', 'Für Nähe-Momente prüft das iPhone selbst, ob der Laden in der Nähe ist. Bei uns kommt kein Standort an.'],
   [LockKeyhole, 'Keine Werbung, kein Weiterverkauf', 'Die Daten deiner Kunden gehören zu deinem Laden. Andere Läden sehen sie nicht.'],
-  [Server, 'Betrieb in Frankfurt am Main', 'Anwendung und Datenbank laufen in einem Rechenzentrum in Deutschland.'],
+  [KeyRound, 'Private Kartenlinks', 'Jede Karte hat einen eigenen, geheimen Link. Nach einem Kartentausch wird der alte Link sofort ungültig.'],
 ];
 
 const questions = [
   { title: 'Brauche ich ein neues Kassensystem?', text: 'Nein. Dein Team bucht Punkte mit dem Handy in Rangvio. Bezahlt wird wie gewohnt an deiner Kasse.' },
-  { title: 'Müssen meine Kunden eine App installieren?', text: 'Nein. Die Karte öffnet sich direkt im Browser und lässt sich in Apple Wallet oder Google Wallet legen. Die Wallet-Anbindung richten wir für dich ein.' },
+  { title: 'Müssen meine Kunden eine App installieren?', text: 'Nein. Die Karte öffnet sich direkt im Browser und lässt sich in Apple Wallet oder Google Wallet legen. Darum musst du dich nicht kümmern, die Wallet-Anbindung läuft über Rangvio.' },
   { title: 'Wie viel Zeit kostet das mein Team?', text: 'Ein Scan und ein Tippen pro Besuch, wenige Sekunden. Die Kasse sieht dabei sofort, welcher Rabatt für diesen Kunden gilt.' },
   { title: 'Was kostet Rangvio?', text: 'In der Pilotphase besprechen wir den Preis persönlich und passend zu deinem Laden. Frag einfach ein Gespräch an.' },
   { title: 'Was ist mit Kunden ohne Smartphone?', text: 'Die Karte braucht ein Smartphone mit Browser. Kunden ohne Smartphone bedienst du wie bisher, an deiner Kasse ändert sich nichts.' },
@@ -413,7 +413,7 @@ function Contact({ site }) {
     } else if (site.pilotContactUrl) {
       window.open(site.pilotContactUrl, '_blank', 'noopener');
       setSent('link');
-    } else setSent('missing');
+    }
   }
   return (
     <section className="ld-contact" id="kontakt" aria-labelledby="contact-title">
@@ -421,14 +421,22 @@ function Contact({ site }) {
         <div className="ld-contact-copy" data-reveal>
           <span className="ld-eyebrow">Pilotgespräch</span>
           <h2 id="contact-title">Mach aus Besuchen <em className="serif">Gewohnheiten</em>.</h2>
-          <p>Erzähl uns kurz von deinem Laden. Wir melden uns persönlich, zeigen dir Rangvio und richten deinen Piloten ein.</p>
+          <p>Wir zeigen dir Rangvio persönlich und starten deinen Piloten gemeinsam mit dir.</p>
           <ul className="ld-checks">
             <li><Check size={17} aria-hidden="true" />Persönliches Gespräch, kein Verkaufsdruck</li>
-            <li><Check size={17} aria-hidden="true" />Einrichtung und Aufsteller übernehmen wir</li>
+            <li><Check size={17} aria-hidden="true" />Startklar mit Vorlage für deine Branche</li>
             <li><Check size={17} aria-hidden="true" />Deine Kundendaten bleiben bei deinem Laden</li>
           </ul>
           <a className="ld-text-link" href={shopLoginHref}>Lieber erst selbst klicken? {loginLabel === 'Login' ? 'Zum Login' : 'Inhaber-Demo öffnen'} <ArrowRight size={15} aria-hidden="true" /></a>
         </div>
+        {!email && !site.pilotContactUrl ? (
+          <div className="ld-form ld-form-soon" data-reveal style={{ '--d': '120ms' }}>
+            <h3>Pilotplätze werden gerade vergeben.</h3>
+            <p>Die Online-Anfrage ist in Kürze hier freigeschaltet. Bis dahin kannst du Rangvio mit Beispieldaten selbst ausprobieren, als Team am Tresen und als Inhaber.</p>
+            <a className="button primary large" href={shopLoginHref}>{loginLabel === 'Login' ? 'Zum Login' : 'Inhaber-Demo öffnen'} <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="button outline large" href="#demo">Zur Live-Demo</a>
+          </div>
+        ) : (
         <form className="ld-form" onSubmit={submit} data-reveal style={{ '--d': '120ms' }}>
           <label><span>Dein Name</span><input name="name" required autoComplete="name" /></label>
           <label><span>Name deines Geschäfts</span><input name="business" required autoComplete="organization" /></label>
@@ -444,10 +452,10 @@ function Contact({ site }) {
           <p className="wide ld-form-note" role="status">
             {sent === 'mail' && 'Dein E-Mail-Programm öffnet sich mit deiner Anfrage. Du musst sie nur noch absenden.'}
             {sent === 'link' && 'Die Terminbuchung hat sich in einem neuen Tab geöffnet.'}
-            {sent === 'missing' && 'Vorschau: Für diese Seite ist noch keine Kontaktadresse hinterlegt.'}
             {!sent && 'Wir nutzen deine Angaben nur, um uns bei dir zu melden.'}
           </p>
         </form>
+        )}
       </div>
     </section>
   );
